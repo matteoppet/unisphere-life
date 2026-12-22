@@ -257,12 +257,12 @@ export function LandingPage() {
                   <div className="overflow-hidden border border-[var(--gl-hairline-dark)] bg-[#36353a]">
                     <img
                       src="/media/preview-schedule.png"
-                      alt="UniSphere unified schedule showing weekly classes, exams, and connected Google Calendar, Apple Calendar, and Moodle sync"
-                      width={1024}
-                      height={640}
+                      alt="UniSphere dashboard showing weekly focus, study streak, credits, upcoming exams, and unified calendar with Google, Apple, and Moodle sync"
+                      width={1499}
+                      height={1049}
                       loading="lazy"
                       decoding="async"
-                      className="block aspect-[16/10] w-full object-cover object-top"
+                      className="block h-auto w-full"
                     />
                   </div>
                 </div>
@@ -292,11 +292,11 @@ export function LandingPage() {
                     <img
                       src="/media/preview-courses.png"
                       alt="UniSphere courses view showing active courses, weekly study pace bars, and credit progress toward graduation"
-                      width={1280}
-                      height={800}
+                      width={1500}
+                      height={1047}
                       loading="lazy"
                       decoding="async"
-                      className="block aspect-[16/10] w-full object-cover object-top"
+                      className="block h-auto w-full"
                     />
                   </div>
                 </div>
@@ -339,13 +339,13 @@ export function LandingPage() {
                 <div className="gl-dither-panel flex items-center p-4 sm:p-6">
                   <div className="w-full overflow-hidden border border-[var(--gl-hairline-dark)] bg-[#36353a]">
                     <img
-                      src="/media/preview-study-log.png"
-                      alt="UniSphere study log showing the 52-week contribution heatmap and logged study sessions"
-                      width={1280}
-                      height={800}
+                      src="/media/preview-exams.png"
+                      alt="UniSphere exams page showing weighted average, graduation base, upcoming exams, and split midterm tracking"
+                      width={1497}
+                      height={1049}
                       loading="lazy"
                       decoding="async"
-                      className="block aspect-[16/10] w-full object-cover object-top"
+                      className="block h-auto w-full"
                     />
                   </div>
                 </div>

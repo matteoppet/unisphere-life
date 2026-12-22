@@ -48,7 +48,7 @@ describe('Homepage trust fixes (matteoppet/unisphere-life#6)', () => {
     const mediaFiles = [
       'public/media/preview-schedule.png',
       'public/media/preview-courses.png',
-      'public/media/preview-study-log.png',
+      'public/media/preview-exams.png',
       'public/media/intro-poster.jpg',
     ];
     for (const relPath of mediaFiles) {
@@ -61,7 +61,7 @@ describe('Homepage trust fixes (matteoppet/unisphere-life#6)', () => {
     for (const src of [
       '/media/preview-schedule.png',
       '/media/preview-courses.png',
-      '/media/preview-study-log.png',
+      '/media/preview-exams.png',
       '/media/intro-poster.jpg',
     ]) {
       assert.ok(landing.includes(src), `LandingPage.tsx must reference ${src}`);
@@ -70,7 +70,7 @@ describe('Homepage trust fixes (matteoppet/unisphere-life#6)', () => {
     for (const src of [
       '/media/preview-schedule.png',
       '/media/preview-courses.png',
-      '/media/preview-study-log.png',
+      '/media/preview-exams.png',
     ]) {
       const escaped = src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const imgMatch = landing.match(new RegExp(`<img[\\s\\S]*?src="${escaped}"[\\s\\S]*?/>`));
