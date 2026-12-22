@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UniSphere - Privacy &amp; Storage Policy</title>
+    <meta
+      name="description"
+      content="Privacy and storage policy for UniSphere under EU GDPR (2016/679), Italian Privacy Code (D.Lgs. 196/2003), and ePrivacy guidelines."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://www.unispherelife.me/pages/privacy.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="UniSphere" />
+    <meta property="og:url" content="https://www.unispherelife.me/pages/privacy.html" />
+    <meta property="og:title" content="UniSphere - Privacy &amp; Storage Policy" />
+    <meta
+      property="og:description"
+      content="Privacy and storage policy for UniSphere under EU GDPR (2016/679), Italian Privacy Code (D.Lgs. 196/2003), and ePrivacy guidelines."
+    />
+    <meta property="og:image" content="https://www.unispherelife.me/media/og-preview.jpg" />
+    <meta property="og:image:width" content="1024" />
+    <meta property="og:image:height" content="512" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="UniSphere - Privacy &amp; Storage Policy" />
+    <meta
+      name="twitter:description"
+      content="Privacy and storage policy for UniSphere under EU GDPR (2016/679), Italian Privacy Code (D.Lgs. 196/2003), and ePrivacy guidelines."
+    />
+    <meta name="twitter:image" content="https://www.unispherelife.me/media/og-preview.jpg" />
+    <link rel="icon" href="/favicon.ico?v=2" sizes="any" />
+    <link rel="shortcut icon" href="/favicon.ico?v=2" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png?v=2" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png?v=2" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png?v=2" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <script src="/theme-boot.js"></script>
+    <link rel="stylesheet" href="/src/intro.css" />
+  </head>
+  <body>
+    <a href="#legal-main" class="skip-link">Skip to main content</a>
+
+    <header class="intro-header">
+      <a href="/" class="intro-brand" data-intro-home-link>
+        <img src="/favicon.svg" alt="" width="28" height="28" class="intro-brand-icon" aria-hidden="true" />
+        <span>UniSphere Life</span>
+      </a>
+      <nav class="intro-nav" aria-label="Legal page navigation">
+        <a href="/" class="intro-nav-link" data-intro-home-link>Overview</a>
+        <a href="/pages/terms.html" class="intro-nav-link">Terms &amp; Conditions</a>
+        <button
+          type="button"
+          id="btn-theme-toggle"
+          class="theme-toggle-btn"
+          aria-label="Switch to dark theme"
+        >
+          Dark Theme
+        </button>
+        <a href="/pages/login.html#login" class="btn-primary btn-primary-sm" data-legal-app-cta
+          >Log in</a
+        >
+      </nav>
+    </header>
+
+    <main id="legal-main" class="legal-article" tabindex="-1">
+      <h1>Privacy &amp; Storage Policy</h1>
+      <p class="legal-meta">
+        Last updated: 22 December 2026 · Applicable under Regulation (EU) 2016/679 (GDPR) and
+        Italian Legislative Decree 196/2003 (as amended by D.Lgs. 101/2018)
+      </p>
+
+      <div class="legal-box">
+        <strong>Data Controller:</strong> Matteo Petrini<br />
+        <strong>Contact Email:</strong>
+        <a href="mailto:support@unispherelife.me">support@unispherelife.me</a><br />
+        <strong>Source Code:</strong>
+        <a
+          href="https://github.com/matteoppet/unisphere-life"
+          target="_blank"
+          rel="noopener noreferrer"
+          >github.com/matteoppet/unisphere-life</a
+        >
+        (MIT License)
+      </div>
+
+      <h2>1. Who We Are &amp; Plain Summary</h2>
+      <p>
+        UniSphere is a free, non-commercial, student-built MIT open-source web application for tracking
+        university courses, study session logs, exams, and optional study groups. We process only
+        the information needed to run your workspace and the social features you choose to use. We
+        run zero third-party ad networks, zero behavioral profiling, zero sale of personal data, and
+        zero AI model training on your records. Public pages may display non-commercial open-source
+        links or community directory recognition badges (such as Launch Orbit); these are not paid
+        advertisements or ad-network trackers.
+      </p>
+
+      <h2>2. Personal Data We Collect &amp; Privacy Separation</h2>
+      <ul>
+        <li>
+          <strong>Account &amp; Profile Data:</strong> Firebase Authentication credentials via
+          <strong>Email/Password</strong>, <strong>Google OAuth</strong>, or
+          <strong>GitHub OAuth</strong> (<code>read:user</code> and <code>user:email</code> scopes),
+          Firebase Auth UID, optional email address (GitHub accounts may keep email private),
+          optional provider profile avatar URL (<code>avatarUrl</code>), plus academic profile
+          fields you enter such as display name, country/grading scale, degree program, institution,
+          target credits/CFU, and optional student ID (<em>matricola</em>). Legacy email-keyed
+          documents are automatically migrated one-to-one to your Firebase Auth UID upon sign-in,
+          removing any stored password hashes.
+        </li>
+        <li>
+          <strong>Owner-Only Academic Workspace Data (<code>/users/{uid}</code>):</strong> Courses,
+          exam dates and grades, study session logs, goals/checklists, quick notes, and saved
+          resource links. Every database read and write requires strict Firebase Authentication
+          (<code>request.auth != null</code>), and your full workspace document is readable and
+          writable exclusively by you.
+        </li>
+        <li>
+          <strong>Optional Social Data (Squads &amp; Friends &mdash; Opt-In Required):</strong>
+          Solo users remain completely invisible from <code>friendLookups</code> and
+          <code>friendProfiles</code> by default (<code>socialDiscoveryEnabled: false</code>) until
+          you open the <em>Squads &amp; Friends</em> tab and explicitly grant permission or enable
+          discoverability in <em>Settings &rarr; Data &amp; Privacy</em>. Once enabled, only a
+          grade-free summary projection (<code>friendProfiles/{uid}</code> containing display name,
+          degree/institution metadata, weekly study totals, and enrolled course names without grades)
+          is readable by accepted friends. Squadmates share only member UID, display name, live study
+          status/subject, weekly study totals, and Squad feed posts. Exact-email friend requests use
+          a one-way SHA-256 email hash lookup with zero directory listing. You can hide your live
+          online and studying presence or turn off social discovery anytime in
+          <em>Settings &rarr; Data &amp; Privacy</em>.
+        </li>
+        <li>
+          <strong>Optional Calendar &amp; LMS Integrations:</strong> If you choose to connect
+          external calendars or Moodle in <em>Settings</em> or the Dashboard calendar hub, we
+          process only the data required for the integrations you enable:
+          <ul>
+            <li>
+              <strong
+                >Google Calendar
+                (<code>openid</code>, <code>email</code>,
+                <code>https://www.googleapis.com/auth/calendar.app.created</code>,
+                <code>https://www.googleapis.com/auth/calendar.events.readonly</code>,
+                <code>https://www.googleapis.com/auth/calendar.calendarlist.readonly</code>):</strong
+              >
+              Accessed only when you explicitly connect Google Calendar via Google OAuth using
+              least-privilege scopes. We use <code>openid</code> and <code>email</code> solely to
+              identify and display the connected Google account address during offline OAuth, and we
+              access your Google Calendar list and calendar events solely to create and update a
+              dedicated <code>&ldquo;UniSphere&rdquo;</code> calendar (syncing your classes, exams,
+              and study sessions) and, if enabled, display read-only external Google Calendar events
+              in your dashboard. Short-lived OAuth access tokens are bound to your UniSphere UID and
+              stored strictly in your browser&apos;s <code>localStorage</code>
+              (<code>unisphere_gcal_token_v1</code>, ~50-minute TTL, with a
+              <code>sessionStorage</code> fallback if <code>localStorage</code> is unavailable) and
+              are never persisted in Firestore or stored on UniSphere servers. When server offline
+              OAuth is enabled, OAuth refresh tokens are exchanged transiently via stateless,
+              <code>Cache-Control: no-store</code> serverless endpoints
+              (<code>/api/calendar/google/callback</code> and
+              <code>/api/calendar/google/oauth</code>), immediately encrypted server-side with
+              <strong>AES-256-GCM</strong> using an <strong>HKDF-SHA256</strong> derived key and
+              <strong>UID-bound Additional Authenticated Data (AAD)</strong>, and stored exclusively
+              as ciphertext (<code>googleRefreshTokenEnc</code>) in your owner-only
+              <code>users/{uid}/private/calendarSecrets</code> document (never in
+              <code>/users/{uid}</code>, never in <code>localStorage</code>, and never in plaintext
+              on UniSphere servers or in Firestore). Token refresh requests require a verified RS256
+              Firebase ID token. When server offline OAuth is not enabled, UniSphere falls back to
+              browser-only short-lived access tokens without any refresh token. Inbound Google
+              Calendar events are kept in memory only for your active session and are never
+              persisted in <code>localStorage</code>, saved in Firestore, or shared with Squads or
+              Friends. Only connection metadata (connected flag, Google email, dedicated UniSphere
+              calendar ID, and sync toggles) is stored in your owner-only
+              <code>/users/{uid}</code> document. You can disconnect anytime in UniSphere Settings
+              (which clears <code>unisphere_gcal_token_v1</code>, revokes any refresh token via
+              <code>oauth2.googleapis.com/revoke</code>, and deletes
+              <code>googleRefreshTokenEnc</code> from
+              <code>users/{uid}/private/calendarSecrets</code>) or revoke access in your
+              <a
+                href="https://myaccount.google.com/permissions"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Google Account Permissions</a
+              >.
+            </li>
+            <li>
+              <strong>Apple Calendar / Live ICS Feed (<code>calendarFeeds/{feedToken}</code>):</strong>
+              If enabled, UniSphere publishes a sanitized schedule snapshot (classes, exams, and
+              study sessions without grades or account credentials) to
+              <code>calendarFeeds/{feedToken}</code>, served by <code>/api/calendar/feed</code> via
+              an unguessable 48–128 character hexadecimal capability token. You can revoke or
+              regenerate the feed URL anytime in Settings.
+            </li>
+            <li>
+              <strong>Moodle Integration (<code>users/{uid}/private/calendarSecrets</code>):</strong>
+              If enabled, your Moodle site URL and optional Moodle API token (stored in your
+              owner-only <code>users/{uid}/private/calendarSecrets</code> document) or Moodle
+              <code>.ics</code> feed URL are proxied via <code>/api/moodle/sync</code> or
+              <code>/api/calendar/ics-fetch</code> solely to import your enrolled courses and
+              upcoming Moodle calendar events.
+            </li>
+          </ul>
+        </li>
+        <li>
+          <strong>Technical &amp; Public-Page Request Data:</strong> Standard HTTP access and
+          security logs processed by our hosting (Vercel) and DNS/edge (Cloudflare) providers,
+          Firebase Authentication abuse-prevention controls, and standard IP/User-Agent HTTP
+          requests transmitted by your browser when loading the public overview page&apos;s Launch
+          Orbit directory badge. In addition, <strong>Vercel Web Analytics</strong> collects
+          anonymized, aggregated pageview counts (page path, referrer, country, and general device
+          category) via first-party <code>/_vercel/insights/*</code> endpoints using ephemeral daily
+          hashes without cookies, persistent visitor IDs, or stored IP addresses.
+        </li>
+      </ul>
+
+      <h2>2.1 Google API Services User Data Policy (Limited Use)</h2>
+      <p>
+        UniSphere&apos;s use and transfer to any other app of information received from Google APIs
+        will adhere to the
+        <a
+          href="https://developers.google.com/terms/api-services-user-data-policy"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Google API Services User Data Policy</a
+        >, including the <strong>Limited Use</strong> requirements. Specifically, data accessed
+        through the Google Calendar API is used exclusively to provide and maintain user-facing
+        calendar synchronization inside UniSphere; it is never sold, never used for advertising or
+        behavioral profiling, never transferred to third parties except as necessary to operate the
+        integration you requested or comply with applicable law, and never used to develop, improve,
+        or train generalized artificial intelligence or machine learning models.
+      </p>
+
+      <h2>2.2 Data Protection &amp; Security Safeguards</h2>
+      <p>
+        <strong>Data protection &amp; security safeguards:</strong> All traffic between your
+        browser, UniSphere, Firebase/Cloud Firestore, and Google APIs is encrypted in transit via
+        <strong>HTTPS/TLS</strong> (enforced with HTTP Strict Transport Security,
+        <code>Strict-Transport-Security</code>). Account and workspace data stored in Cloud
+        Firestore is <strong>encrypted at rest</strong> by Google Cloud and protected by
+        <strong>Firebase Authentication</strong> (requiring email verification for password accounts
+        and RS256 ID-token verification on authenticated <code>/api/*</code> endpoints) and strict
+        <strong>owner-only Firestore security rules</strong> (<code>request.auth.uid</code> must
+        match the document owner, with collection listing disabled on private user records).
+        Short-lived (~50 minutes) Google Calendar OAuth access tokens are bound to your UniSphere
+        UID, kept only in your browser&apos;s <code>localStorage</code>
+        (<code>unisphere_gcal_token_v1</code>, with <code>sessionStorage</code> fallback), and
+        never persisted in Firestore or stored on UniSphere servers. When persistent offline Google
+        Calendar sync is enabled, OAuth refresh tokens are encrypted server-side using
+        <strong>AES-256-GCM</strong> (HKDF-SHA256 key derivation + UID-bound AAD), stored
+        exclusively as ciphertext (<code>googleRefreshTokenEnc</code>) in owner-only
+        <code>users/{uid}/private/calendarSecrets</code>, decrypted ephemerally in stateless
+        <code>Cache-Control: no-store</code> serverless functions only after verifying your
+        Firebase ID token, and revoked with Google and deleted on disconnect (or deleted on account
+        erasure). Plaintext Google OAuth tokens are never stored on UniSphere servers or in
+        Firestore.
+      </p>
+
+      <h2>3. Purposes &amp; Lawful Bases (Art. 6 GDPR)</h2>
+      <ul>
+        <li>
+          <strong>Contract Performance — Art. 6(1)(b) GDPR:</strong> Creating and authenticating
+          your Email/Password, Google, or GitHub account, sending Firebase email verification and
+          password-reset emails, syncing your academic workspace across devices, operating optional
+          Google Calendar, Apple Calendar ICS feed, and Moodle integrations when enabled, and
+          operating Squads &amp; Friends when you choose to use them.
+        </li>
+        <li>
+          <strong>Legitimate Interest — Art. 6(1)(f) GDPR:</strong> Protecting authentication and
+          cloud database endpoints from spam, brute-force attempts, and abuse via authenticated
+          Firestore security rules and client/provider rate limits, measuring anonymized, aggregated
+          site traffic via cookieless Vercel Web Analytics to understand usage and improve the
+          project, and serving non-commercial directory badges
+          (Launch Orbit) on public pages.
+        </li>
+      </ul>
+
+      <h2>4. Sub-Processors &amp; International Transfers (GDPR Chapter V)</h2>
+      <p>
+        UniSphere relies on the following infrastructure providers acting under Data Processing
+        Addenda and, where data crosses outside the European Economic Area, the EU–US Data Privacy Framework
+        and/or European Commission Standard Contractual Clauses:
+      </p>
+      <ul>
+        <li>
+          <strong>Google LLC (Firebase Authentication, Cloud Firestore &amp; Google Calendar API):</strong>
+          Email/Password and Google OAuth authentication, Firebase email verification and
+          password-reset emails, one-time UID migration, strictly authenticated cloud database sync,
+          and optional Google Calendar synchronization
+          (<code>www.googleapis.com/calendar/v3</code> and <code>oauth2.googleapis.com</code>) when
+          explicitly connected by you.
+        </li>
+        <li>
+          <strong>GitHub, Inc. (Optional OAuth Sign-In):</strong> Used only if you explicitly
+          choose <em>Continue with GitHub</em> to authenticate your account (<code>read:user</code>
+          and <code>user:email</code> scopes).
+        </li>
+        <li>
+          <strong>Vercel Inc.:</strong> Static site hosting, edge delivery, stateless serverless
+          integration proxies and OAuth handlers (<code>/api/calendar/feed</code>,
+          <code>/api/calendar/ics-fetch</code>, <code>/api/moodle/sync</code>,
+          <code>/api/calendar/google/oauth</code>, and
+          <code>/api/calendar/google/callback</code>) invoked only when you enable calendar feeds,
+          Moodle sync, or persistent Google Calendar sync, and cookieless, privacy-preserving
+          aggregated pageview analytics (Vercel Web Analytics).
+        </li>
+        <li>
+          <strong>Cloudflare Inc.:</strong> Authoritative DNS routing, edge security, and
+          cookieless Cloudflare Turnstile bot verification on manual account registration and
+          password reset (Art. 6(1)(f) GDPR).
+        </li>
+      </ul>
+      <p>
+        <strong>External Public-Page Badges &amp; Links:</strong> The public overview page
+        (<code>index.html</code>) loads a non-commercial &ldquo;Featured on Launch Orbit&rdquo;
+        directory badge image from <code>launchorbit.co</code> with
+        <code>referrerpolicy=&quot;no-referrer&quot;</code>. Clicking external links (such as GitHub
+        or Launch Orbit) leaves UniSphere and is subject to those independent services&apos; own
+        privacy policies.
+      </p>
+
+      <h2>5. Cookies &amp; Browser Storage (ePrivacy / Art. 122 D.Lgs. 196/2003 / Garante 2021)</h2>
+      <p>
+        UniSphere uses zero tracking cookies, zero cross-site behavioral analytics, zero ad
+        trackers, and zero video-embed trackers (our intro video is self-hosted). To understand
+        overall visitor counts, we use first-party Vercel Web Analytics
+        (<code>/_vercel/insights/*</code>), which records only anonymized, aggregated pageviews
+        without setting cookies, storing IP addresses, or tracking users across sessions. The app
+        uses native system typography (with zero external web-font requests), and the public
+        overview page loads a Launch Orbit directory badge image without setting UniSphere tracking
+        cookies. To keep the app working smoothly and offline-resilient, we store only strictly
+        necessary technical entries in browser <code>localStorage</code>:
+      </p>
+      <ul>
+        <li>
+          <code>unisphere_workspace_session_email</code> and redacted local workspace cache/sync keys
+          (<code>unisphere_react_workspace_v1_*</code>, <code>unisphere_react_pending_v1_*</code>)
+          to keep your signed-in session responsive and prevent data loss offline. Secret calendar
+          tokens/URLs (such as <code>appleFeedToken</code>, Moodle <code>calendarIcsUrl</code>, and
+          external ICS feed URLs) and inbound external calendar events are excluded from
+          <code>localStorage</code>, and all user-scoped browser storage is wiped on sign-out or
+          account deletion;
+        </li>
+        <li>
+          <code>unisphere_theme</code> (light, dark, or Her theme) and
+          <code>unisphere_reduced_motion</code> to apply your visual and accessibility preferences
+          before first paint without flashing;
+        </li>
+        <li>
+          <code>unisphere_gcal_token_v1</code> (stored in browser <code>localStorage</code>, with
+          <code>sessionStorage</code> fallback, only when you connect Google Calendar): holds your
+          short-lived (~50-minute), UID-bound Google Calendar OAuth access token locally and is
+          cleared automatically on expiry (~50 minutes), UID mismatch, sign-out, disconnecting
+          Google Calendar, or deleting your account. If same-tab OAuth fallback is needed, a
+          transient <code>unisphere_gcal_oauth_pending</code> entry in <code>sessionStorage</code>
+          is consumed and immediately removed on read.
+        </li>
+      </ul>
+      <p>
+        Because every entry above is strictly necessary to deliver the service you explicitly
+        request and Vercel Web Analytics uses zero cookies and zero cross-session tracking or
+        profiling, prior cookie-banner consent is not required under EU ePrivacy rules and the
+        Italian Garante Cookie Guidelines (10 June 2021).
+      </p>
+
+      <h2>6. Data Retention</h2>
+      <p>
+        Account and academic workspace data remain stored while your account is active and are
+        permanently deleted upon self-serve erasure or maintainer-assisted request. Infrastructure
+        and authentication access logs follow each provider&apos;s standard security retention
+        periods.
+      </p>
+
+      <h2>7. Your Rights (Arts. 15–22 GDPR) &amp; Supervisory Authority</h2>
+      <p>
+        Under the GDPR, you have the right to access, rectify, restrict, object to processing, and
+        request portability or erasure of your personal data:
+      </p>
+      <ul>
+        <li>
+          <strong>Instant Portability (Art. 20):</strong> You can export your entire workspace as
+          structured <strong>JSON</strong> (full workspace backup, which can also be re-imported),
+          <strong>CSV</strong> (study logs), or <strong>ICS</strong> (upcoming exams calendar)
+          directly inside <em>Settings &rarr; Data &amp; Privacy</em> at any time.
+        </li>
+        <li>
+          <strong>Access, Rectification &amp; Self-Serve Erasure (Arts. 15, 16, 17):</strong> You can
+          edit or clear workspace entries in the app, and permanently erase your entire account
+          anytime using <strong>Delete My Account</strong> inside <em>Settings</em> (requires
+          password re-authentication for Email/Password accounts, or a Google/GitHub
+          re-authentication popup for OAuth accounts, and immediately deletes your private
+          workspace, private integration secrets (<code>users/{uid}/private/calendarSecrets</code>,
+          including any saved Moodle API token and encrypted Google Calendar refresh token
+          <code>googleRefreshTokenEnc</code>), any active tokenized calendar feed snapshot
+          (<code>calendarFeeds/{feedToken}</code>), friend profile, friendship links, shared Squad
+          notes/sessions/attendance, and Firebase Auth login; owned Squads with other members are
+          randomly reassigned to a remaining member while solo Squads are deleted). If you connected
+          Google Calendar, disconnecting it in Settings clears local tokens and revokes the refresh
+          token with Google, and you can also independently revoke UniSphere&apos;s OAuth access at
+          any time from
+          <a
+            href="https://myaccount.google.com/permissions"
+            target="_blank"
+            rel="noopener noreferrer"
+            >myaccount.google.com/permissions</a
+          >. You can also contact
+          <a href="mailto:support@unispherelife.me">support@unispherelife.me</a> for assistance.
+        </li>
+        <li>
+          <strong>Right to Complain (Art. 77):</strong> You have the right to lodge a complaint with
+          the Italian Data Protection Authority —
+          <strong>Garante per la protezione dei dati personali</strong> (<a
+            href="https://www.garanteprivacy.it"
+            target="_blank"
+            rel="noopener noreferrer"
+            >garanteprivacy.it</a
+          >) — or with your local EU supervisory authority.
+        </li>
+      </ul>
+
+      <h2>8. Minimum Age (Art. 8 GDPR &amp; Art. 2-quinquies D.Lgs. 196/2003)</h2>
+      <p>
+        UniSphere is built for university students and requires users to be at least
+        <strong>16 years old</strong> across the European Union, or at least
+        <strong>14 years old in Italy</strong> pursuant to Art. 2-quinquies of Italian Legislative
+        Decree 196/2003. We do not knowingly collect data from children below those thresholds.
+      </p>
+    </main>
+
+    <footer class="intro-footer">
+      <span>UniSphere · Built by Matteo Petrini · MIT Open Source</span>
+      <div class="intro-footer-links">
+        <a href="/" data-intro-home-link>Overview</a>
+        <a href="/pages/terms.html">Terms &amp; Conditions</a>
+        <a
+          href="https://github.com/matteoppet/unisphere-life"
+          target="_blank"
+          rel="noopener noreferrer"
+          >GitHub</a
+        >
+        <a
+          href="https://github.com/matteoppet/unisphere-life/issues"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Issues</a
+        >
+        <a href="/pages/login.html#login" data-legal-app-cta>Log in</a>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/intro.js"></script>
+  </body>
+</html>

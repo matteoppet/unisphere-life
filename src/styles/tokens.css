@@ -1,0 +1,345 @@
+/* UniSphere Design Tokens — GitLab Engineering Console (DESIGN.md) */
+
+:root {
+  color-scheme: light;
+
+  /* Exact GitLab DESIGN.md Palette */
+  --gl-ink: #18171d;
+  --gl-canvas: #fcfbfc;
+  --gl-primary: #18171d;
+  --gl-on-primary: #fcfbfc;
+  --gl-brand-green-deep: #006d32;
+  --gl-brand-green: #26a641;
+  --gl-brand-green-bright: #39d353;
+  --gl-brand-green-mint: #9be9a8;
+  --gl-accent-link: #1a7f37;
+  --gl-accent-link-dark: #56d364;
+  --gl-brand-orange: #26a641;
+  --gl-brand-pink: #39d353;
+  --gl-tab-violet: #006d32;
+  --gl-promo-peach: #dafbe1;
+
+  --gl-surface-soft: #f2f1f5;
+  --gl-surface-strong: #e8e7eb;
+  --gl-surface-white: #ffffff;
+  --gl-surface-announcement: #35333b;
+  --gl-surface-dark-tile: #36353a;
+  --gl-surface-dark-raised: #3f3e45;
+  --gl-hairline: #d1d0d3;
+  --gl-hairline-dark: #52505b;
+
+  --gl-ink-muted: #74717a;
+  --gl-ink-subtle: #bcbac2;
+  --gl-ink-inverse-soft: #f7f7f5;
+  --gl-ink-placeholder: #666666;
+
+  --gl-brand-gradient: linear-gradient(90deg, #9be9a8 0%, #39d353 50%, #26a641 100%);
+  --gl-promo-gradient: linear-gradient(90deg, #fcfbfc 0%, #dafbe1 100%);
+  --gl-featured-border: linear-gradient(90deg, #26a641 0%, #39d353 100%);
+
+  /* Typography — Self-hosted Inter Variable (supports exact 580 / 660 weights) + JetBrains Mono */
+  --font-display: "Inter Variable", "Inter", system-ui, ui-sans-serif, sans-serif;
+  --font-sans: "Inter Variable", "Inter", system-ui, ui-sans-serif, sans-serif;
+  --font-body: var(--font-sans);
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-serif: var(--font-sans);
+  --display-weight: 660;
+  --card-title-weight: 580;
+  --tracking-display: -0.03em;
+  --tracking-card-title: -0.02em;
+
+  /* 8px Spacing Scale */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 96px;
+
+  /* Strict Geometry Radius Scale */
+  --rounded-none: 0px;
+  --rounded-xs: 4px;
+  --rounded-sm: 8px;
+  --rounded-md: 16px;
+  --rounded-full: 9999px;
+
+  /* Mapped Component Radii: square cards (0px), 4px buttons & inputs */
+  --radius-sm: 4px;
+  --radius-md: 4px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-pill: 9999px;
+
+  /* Paper White Light Theme (Default) */
+  --color-paper: var(--gl-canvas);
+  --color-surface: var(--gl-canvas);
+  --color-paper-2: var(--gl-surface-soft);
+  --color-paper-3: var(--gl-surface-strong);
+  --color-rule: var(--gl-hairline);
+  --color-rule-strong: #b4b2ba;
+
+  --color-ink: var(--gl-ink);
+  --color-ink-2: #4a4752;
+  --color-muted: var(--gl-ink-muted);
+
+  /* Ink primary CTAs; GitHub green strictly for links and focus */
+  --color-accent: var(--gl-primary);
+  --color-accent-hover: #2d2b35;
+  --color-accent-soft: var(--gl-surface-soft);
+  --color-accent-ink: var(--gl-on-primary);
+  --color-link: var(--gl-accent-link);
+  --color-focus: var(--gl-tab-violet);
+  --color-tab-active: var(--gl-tab-violet);
+
+  /* Study Activity Ramp (GitHub contribution greens) */
+  --color-heat-0: #ebedf0;
+  --color-heat-1: #9be9a8;
+  --color-heat-2: #40c463;
+  --color-heat-3: #30a14e;
+  --color-heat-4: #216e39;
+
+  /* Semantic Status Signals */
+  --color-success: #108548;
+  --color-success-soft: #eaf5ee;
+  --color-warning: #ab6100;
+  --color-warning-soft: #fdf1e6;
+  --color-danger: #dd2b0e;
+  --color-danger-soft: #fbeae7;
+
+  /* Course Indicator Hues */
+  --color-course-1: #26a641;
+  --color-course-2: #0969da;
+  --color-course-3: #1b7c83;
+  --color-course-4: #006d32;
+  --color-course-5: #57606a;
+
+  /* External Calendar Brand Wordmarks */
+  --brand-google-blue: #2b6de8;
+  --brand-google-red: #d93025;
+  --brand-google-yellow: #b87c00;
+  --brand-google-green: #1e8e3e;
+  --brand-apple-text: #18171d;
+  --brand-moodle-orange: #c25e00;
+
+  /* Motion */
+  --dur-micro: 120ms;
+  --dur-short: 200ms;
+  --dur-long: 360ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Elevation Levels (DESIGN.md) */
+  --shadow-none: none;
+  --shadow-level-1: 0 2px 10px rgba(0, 0, 0, 0.15);
+  --shadow-level-2: 0 2px 15px rgba(0, 0, 0, 0.15);
+  --shadow-level-3:
+    0 4px 12px rgba(24, 23, 29, 0.08),
+    0 16px 32px rgba(24, 23, 29, 0.10),
+    0 36px 81px rgba(24, 23, 29, 0.12);
+
+  /* Z-index layers */
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-tooltip: 600;
+
+  /* HeroUI v3 Bridge Variables */
+  --radius: 0.25rem;
+  --field-radius: 0.25rem;
+  --field-border-width: 1px;
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --surface: var(--color-surface);
+  --surface-foreground: var(--color-ink);
+  --surface-secondary: var(--color-paper-2);
+  --surface-secondary-foreground: var(--color-ink);
+  --surface-tertiary: var(--color-paper-3);
+  --surface-tertiary-foreground: var(--color-ink);
+  --overlay: var(--color-surface);
+  --overlay-foreground: var(--color-ink);
+  --muted: var(--color-muted);
+  --default: var(--color-paper-2);
+  --default-foreground: var(--color-ink);
+  --field-background: var(--gl-surface-white);
+  --field-foreground: var(--color-ink);
+  --field-border: var(--color-ink);
+  --field-placeholder: var(--gl-ink-placeholder);
+  --border: var(--color-rule);
+  --separator: var(--color-rule);
+  --accent: var(--color-accent);
+  --accent-foreground: var(--color-accent-ink);
+  --focus: var(--color-focus);
+  --link: var(--color-link);
+  --success: var(--color-success);
+  --warning: var(--color-warning);
+  --danger: var(--color-danger);
+  --surface-shadow: none;
+  --field-shadow: none;
+  --overlay-shadow: var(--shadow-level-3);
+}
+
+/* Graphite Near-Black Console Theme */
+html.dark,
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-paper: var(--gl-surface-dark-tile);
+  --color-surface: #3f3e45;
+  --color-paper-2: #48474f;
+  --color-paper-3: #53525b;
+  --color-rule: #52505b;
+  --color-rule-strong: #6b6876;
+
+  --color-ink: var(--gl-canvas);
+  --color-ink-2: var(--gl-ink-inverse-soft);
+  --color-muted: #bcbac2;
+
+  /* Paper-white primary CTAs on graphite */
+  --gl-brand-orange: #39d353;
+  --color-accent: var(--gl-canvas);
+  --color-accent-hover: #e8e7eb;
+  --color-accent-soft: #48474f;
+  --color-accent-ink: var(--gl-ink);
+  --color-link: var(--gl-accent-link-dark);
+  --color-focus: #39d353;
+  --color-tab-active: #39d353;
+
+  --color-heat-0: #48474f;
+  --color-heat-1: #0e4429;
+  --color-heat-2: #006d32;
+  --color-heat-3: #26a641;
+  --color-heat-4: #39d353;
+
+  --color-success: #52c48c;
+  --color-success-soft: #243b32;
+  --color-warning: #fc9453;
+  --color-warning-soft: #443125;
+  --color-danger: #f57361;
+  --color-danger-soft: #47292a;
+
+  --color-course-1: #39d353;
+  --color-course-2: #58a6ff;
+  --color-course-3: #39c5cf;
+  --color-course-4: #9be9a8;
+  --color-course-5: #a2a1a6;
+
+  --brand-google-blue: #7aa8ff;
+  --brand-google-red: #f28b82;
+  --brand-google-yellow: #fdd663;
+  --brand-google-green: #81c995;
+  --brand-apple-text: #fcfbfc;
+  --brand-moodle-orange: #fc6d26;
+
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --surface: var(--color-surface);
+  --surface-foreground: var(--color-ink);
+  --surface-secondary: var(--color-paper-2);
+  --surface-secondary-foreground: var(--color-ink);
+  --surface-tertiary: var(--color-paper-3);
+  --surface-tertiary-foreground: var(--color-ink);
+  --overlay: var(--color-surface);
+  --overlay-foreground: var(--color-ink);
+  --muted: var(--color-muted);
+  --default: var(--color-paper-2);
+  --default-foreground: var(--color-ink);
+  --field-background: #2b2a30;
+  --field-foreground: var(--color-ink);
+  --field-border: var(--color-rule-strong);
+  --field-placeholder: #bcbac2;
+  --border: var(--color-rule);
+  --separator: var(--color-rule);
+  --accent: var(--color-accent);
+  --accent-foreground: var(--color-accent-ink);
+  --focus: var(--color-focus);
+  --link: var(--color-link);
+  --success: var(--color-success);
+  --warning: var(--color-warning);
+  --danger: var(--color-danger);
+  --surface-shadow: none;
+  --field-shadow: none;
+  --overlay-shadow: var(--shadow-level-3);
+}
+
+/* Her OS1 warm light-only theme (preserved for Settings switcher) */
+html[data-theme="her"] {
+  color-scheme: light;
+
+  --color-paper: oklch(96.5% 0.014 48);
+  --color-surface: oklch(98.5% 0.010 52);
+  --color-paper-2: oklch(93.8% 0.020 42);
+  --color-paper-3: oklch(90.0% 0.028 38);
+  --color-rule: oklch(85.0% 0.024 38);
+  --color-rule-strong: oklch(75.0% 0.032 35);
+
+  --color-ink: oklch(22.0% 0.028 28);
+  --color-ink-2: oklch(40.0% 0.032 30);
+  --color-muted: oklch(52.0% 0.026 32);
+
+  --color-accent: oklch(52.5% 0.180 28);
+  --color-accent-hover: oklch(47.0% 0.185 28);
+  --color-accent-soft: oklch(93.0% 0.045 30);
+  --color-accent-ink: oklch(98.5% 0.008 50);
+  --color-link: oklch(47.0% 0.185 28);
+  --color-focus: oklch(52.5% 0.180 28);
+  --color-tab-active: oklch(52.5% 0.180 28);
+
+  --color-heat-0: oklch(92.5% 0.020 42);
+  --color-heat-1: oklch(86.0% 0.075 34);
+  --color-heat-2: oklch(74.5% 0.135 30);
+  --color-heat-3: oklch(62.5% 0.170 28);
+  --color-heat-4: oklch(50.5% 0.165 26);
+
+  --color-success: oklch(47.0% 0.125 148);
+  --color-success-soft: oklch(93.5% 0.036 145);
+  --color-warning: oklch(48.0% 0.145 68);
+  --color-warning-soft: oklch(94.0% 0.044 74);
+  --color-danger: oklch(53.0% 0.195 22);
+  --color-danger-soft: oklch(93.5% 0.042 26);
+
+  --color-course-1: oklch(58.5% 0.175 28);
+  --color-course-2: oklch(53.0% 0.130 148);
+  --color-course-3: oklch(61.5% 0.155 62);
+  --color-course-4: oklch(54.0% 0.125 225);
+  --color-course-5: oklch(55.5% 0.135 355);
+
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --surface: var(--color-surface);
+  --surface-foreground: var(--color-ink);
+  --surface-secondary: var(--color-paper-2);
+  --surface-secondary-foreground: var(--color-ink);
+  --surface-tertiary: var(--color-paper-3);
+  --surface-tertiary-foreground: var(--color-ink);
+  --overlay: var(--color-surface);
+  --overlay-foreground: var(--color-ink);
+  --muted: var(--color-muted);
+  --default: var(--color-paper-2);
+  --default-foreground: var(--color-ink);
+  --field-background: var(--color-surface);
+  --field-foreground: var(--color-ink);
+  --field-border: var(--color-rule-strong);
+  --field-placeholder: var(--color-muted);
+  --border: var(--color-rule);
+  --separator: var(--color-rule);
+  --accent: var(--color-accent);
+  --accent-foreground: var(--color-accent-ink);
+  --focus: var(--color-focus);
+  --link: var(--color-link);
+  --success: var(--color-success);
+  --warning: var(--color-warning);
+  --danger: var(--color-danger);
+  --segment: var(--color-surface);
+  --segment-foreground: var(--color-ink);
+}
+
+html[data-reduce-motion="true"] {
+  --dur-micro: 0.01ms;
+  --dur-short: 0.01ms;
+  --dur-long: 0.01ms;
+}

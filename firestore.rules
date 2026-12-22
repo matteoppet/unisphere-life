@@ -1,0 +1,908 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {userId} (Firebase Auth UID; legacy email-slug docs allowed read/delete only for one-time migration)
+// Fields:
+//   - uid: string (optional, <= 254 chars) - Firebase Auth UID
+//   - authUid: string (optional, <= 254 chars) - Firebase Auth UID
+//   - email: string (optional, 4..254 chars) - user email address
+//   - name: string (optional, <= 120 chars) - display name
+//   - studentId: string (optional, <= 64 chars) - university matricola / ID
+//   - authProvider: string (optional, <= 32 chars) - 'email' | 'google' | 'github'
+//   - emailVerified: bool (optional) - whether email was verified
+//   - country: string (optional, <= 16 chars)
+//   - customGrading: map|null (optional, <= 10 keys)
+//   - preferences: map|null (optional, <= 19 keys)
+//   - calendarIntegrations: map|null (optional, <= 16 keys, moodleToken and googleRefreshTokenEnc forbidden)
+//   - degreeLevel: string (optional, <= 64 chars)
+//   - degreeName: string (optional, <= 160 chars)
+//   - degreeType: string (optional, <= 64 chars)
+//   - totalTargetCFU: number (optional, 0..1000)
+//   - enrolledYear: string|number (optional, <= 32 chars or 0..3000)
+//   - academicYear: string (optional, <= 64 chars)
+//   - institution: string (optional, <= 160 chars)
+//   - status: string (optional, <= 64 chars)
+//   - currentSession: string (optional, <= 64 chars)
+//   - weeklyGoalHours: number (optional, 0..168)
+//   - avatarUrl: string (optional, <= 2048 chars)
+//   - logoUrl: string (optional, <= 2048 chars)
+//   - thesisPointsExpected: number (optional, 0..100)
+//   - courses: list (optional, <= 200 items)
+//   - studyLogs: list (optional, <= 2000 items)
+//   - assignments: list (optional, <= 500 items)
+//   - quickNotes: string|list (optional, <= 20000 chars or <= 500 items)
+//   - checklist: string|list (optional, <= 20000 chars or <= 500 items)
+//   - resourceLinks: list (optional, <= 200 items)
+//   - activeSquadId: string|null (optional, <= 128 chars)
+//   - squadIds: list (optional, <= 50 items)
+//   - xp: number (optional, 0..100000000)
+//   - currentStreak: number (optional, 0..10000)
+//   - minutesStudiedThisWeek: number (optional, 0..10080)
+//   - tasksCompletedThisWeek: number (optional, 0..10000)
+//   - lastActiveDate: string|null (optional, <= 64 chars)
+//   - createdAt: string|number|timestamp (optional, immutable once set)
+//   - updatedAt: string|number|timestamp (optional)
+//   - updatedBy: string (optional, <= 128 chars)
+//   - migratedFromEmailId: string (optional, <= 254 chars)
+//   - migratedAt: string|number|timestamp (optional)
+//   Note: passwordHash is strictly forbidden on all writes.
+//
+// Collection: friendLookups
+// Document ID: {emailHash} (64-char lowercase hex SHA-256 of normalized email)
+// Fields:
+//   - uid: string (required, == request.auth.uid, <= 254 chars)
+//   - displayName: string (required, <= 120 chars)
+//   - emailHash: string (required, == emailHash)
+//   - updatedAt: string|number|timestamp (optional)
+//
+// Collection: friendProfiles
+// Document ID: {userId} (Firebase Auth UID)
+// Fields:
+//   - uid: string (required, == request.auth.uid, <= 254 chars)
+//   - name: string (optional, <= 120 chars)
+//   - displayName: string (optional, <= 120 chars)
+//   - institution: string (optional, <= 160 chars)
+//   - degreeName: string (optional, <= 160 chars)
+//   - degreeType: string (optional, <= 80 chars)
+//   - academicYear: string (optional, <= 64 chars)
+//   - status: string (optional, <= 64 chars)
+//   - weeklyGoalHours: number (optional, 0..168)
+//   - minutesThisWeek: number (optional, 0..10080)
+//   - tasksThisWeek: number (optional, 0..10000)
+//   - currentStreak: number (optional, 0..10000)
+//   - xp: number (optional, 0..100000000)
+//   - dailyMinutes: map (optional, <= 14 entries)
+//   - subjectMinutes: map (optional, <= 50 entries)
+//   - courses: list (optional, <= 200 items, grade-free summaries)
+//   - updatedAt: string|number|timestamp (optional)
+//   Note: grades and passwordHash are strictly forbidden.
+//
+// Collection: friendships
+// Document ID: {friendshipId} (canonical sorted pair uidA__uidB, <= 512 chars)
+// Fields:
+//   - id: string (optional, <= 512 chars)
+//   - users: list of 2 strings (required, size == 2) - [uidA, uidB] participant UIDs
+//   - requesterUid: string (required, 1..254 chars, immutable)
+//   - requesterName: string (optional, <= 120 chars)
+//   - recipientUid: string (required, 1..254 chars, immutable)
+//   - recipientName: string (optional, <= 120 chars)
+//   - requesterEmail: string (optional, <= 254 chars)
+//   - recipientEmail: string (optional, <= 254 chars)
+//   - status: string (required, 'pending' | 'accepted')
+//   - createdAt: string|number|timestamp (optional)
+//   - updatedAt: string|number|timestamp (optional)
+//
+// Collection: squadInvites
+// Document ID: {code} (4..20 chars uppercase alphanumeric/hyphen invite code)
+// Fields:
+//   - code: string (required, == code)
+//   - squadId: string (required, <= 128 chars)
+//   - createdBy: string (required, == request.auth.uid)
+//   - createdAt: string|number|timestamp (optional)
+//
+// Collection: squads
+// Document ID: {squadId}
+// Fields:
+//   - id: string (optional, <= 128 chars)
+//   - name: string (required on create, 1..100 chars)
+//   - code: string (required on create, 4..20 chars)
+//   - description: string (optional, <= 500 chars)
+//   - weeklyGoalHours: number (optional, 1..1000)
+//   - nextSession: map|null (optional, <= 10 keys)
+//   - createdAt: string|number|timestamp (optional)
+//   - createdBy: string (required on create, <= 254 chars)
+//   - creatorName: string (optional, <= 120 chars)
+//   - memberCount: number (optional, 0..500)
+//   - memberUids: list (required on create, <= 200 items)
+//   - lastJoinCode: string (optional, <= 20 chars)
+//   - updatedAt: string|number|timestamp (optional)
+//
+// Subcollections under /squads/{squadId}:
+//   - members/{memberId}: uid, displayName, email, color, elo, minutesThisWeek, tasksThisWeek, currentStreak, joinedAt, updatedAt, avatarUrl, dailyMinutes, subjectMinutes, status, liveSubject, liveStartedAt, nudgeCount, lastNudgedBy, lastNudgedAt
+//   - presence/{memberId}: uid, displayName, status, subject, startedAt, updatedAt
+//   - activities/{activityId}: id, uid, displayName, type, text, courseName, url, title, status, createdAt, updatedAt
+//   - sessions/{sessionId}: id, uid, displayName, durationMinutes, subject, courseName, completedAt, createdAt
+//
+// Collection: users/{userId}/private/{docId}
+//   - Owner-only private integration secrets (e.g. calendarSecrets.moodleToken, googleRefreshTokenEnc)
+//
+// Collection: calendarFeeds
+// Document ID: {feedToken} (48..128 lowercase hex chars, capability token)
+// Fields:
+//   - ownerUid: string (required, == request.auth.uid)
+//   - updatedAt: string|number|timestamp (optional)
+//   - timezone: string (optional, <= 64 chars)
+//   - events: list (required, <= 500 sanitized feed event records)
+//
+// Legacy / Deprecated Collections (Locked Down):
+//   - emailVerifications/{docId}: read/write denied
+//   - mail/{docId}: read/write denied
+//   - test/{docId}: read/write denied
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null &&
+             (!('firebase' in request.auth.token) ||
+              request.auth.token.firebase.sign_in_provider != 'password' ||
+              request.auth.token.email_verified == true);
+    }
+
+    function authEmail() {
+      return isSignedIn() &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true &&
+             'email' in request.auth.token &&
+             request.auth.token.email is string &&
+             request.auth.token.email.size() > 0
+        ? request.auth.token.email.lower()
+        : '';
+    }
+
+    function legacyEmailDocId() {
+      return authEmail() != '' ? authEmail().replace('/', '_') : '';
+    }
+
+    function isUserDocOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isLegacyEmailOwner(userId) {
+      return isSignedIn() &&
+             legacyEmailDocId() != '' &&
+             legacyEmailDocId() == userId;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      let v = data.get(field, null);
+      return v == null || (v is string && v.size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, field, minVal, maxVal) {
+      let v = data.get(field, null);
+      return v == null || (v is number && v >= minVal && v <= maxVal);
+    }
+
+    function isValidOptionalBool(data, field) {
+      let v = data.get(field, null);
+      return v == null || v is bool;
+    }
+
+    function isValidOptionalList(data, field, maxSize) {
+      let v = data.get(field, null);
+      return v == null || (v is list && v.size() <= maxSize);
+    }
+
+    function isValidOptionalTimestampField(data, field) {
+      let v = data.get(field, null);
+      return v == null ||
+             v is timestamp ||
+             (v is string && v.size() <= 64) ||
+             (v is number && v >= 0);
+    }
+
+    function isAcceptedFriendOf(targetUserId) {
+      let pairId = request.auth.uid < targetUserId
+        ? request.auth.uid + '__' + targetUserId
+        : targetUserId + '__' + request.auth.uid;
+      return isSignedIn() &&
+             pairId.size() <= 512 &&
+             exists(/databases/$(database)/documents/friendships/$(pairId)) &&
+             get(/databases/$(database)/documents/friendships/$(pairId)).data.status == 'accepted';
+    }
+
+    function isSquadMember(squadId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/squads/$(squadId)) &&
+             request.auth.uid in get(/databases/$(database)/documents/squads/$(squadId)).data.memberUids;
+    }
+
+    function isLegacySquadMember(squadId) {
+      return isSignedIn() &&
+             legacyEmailDocId() != '' &&
+             exists(/databases/$(database)/documents/squads/$(squadId)) &&
+             legacyEmailDocId() in get(/databases/$(database)/documents/squads/$(squadId)).data.memberUids;
+    }
+
+    function isSquadCreator(squadId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/squads/$(squadId)) &&
+             get(/databases/$(database)/documents/squads/$(squadId)).data.createdBy == request.auth.uid;
+    }
+
+    function isLegacySquadCreator(squadId) {
+      return isSignedIn() &&
+             legacyEmailDocId() != '' &&
+             exists(/databases/$(database)/documents/squads/$(squadId)) &&
+             get(/databases/$(database)/documents/squads/$(squadId)).data.createdBy == legacyEmailDocId();
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidCustomGrading(cg) {
+      let allowedKeys = [
+        'countryName', 'direction', 'min', 'max',
+        'passing', 'isPercentage', 'creditLabel', 'midtermLabel'
+      ];
+      let direction = cg.get('direction', 'asc');
+      let minVal = cg.get('min', null);
+      let maxVal = cg.get('max', null);
+      let passingVal = cg.get('passing', null);
+      return cg is map &&
+             cg.keys().hasOnly(allowedKeys) &&
+             (direction is string && direction in ['asc', 'desc']) &&
+             (minVal is number ? (minVal >= 0 && minVal <= 999) : minVal == null) &&
+             (maxVal is number ? (maxVal >= 1 && maxVal <= 1000) : maxVal == null) &&
+             (passingVal is number ? (passingVal >= 0 && passingVal <= 1000) : passingVal == null) &&
+             (minVal == null || maxVal == null || maxVal > minVal) &&
+             (passingVal == null || minVal == null || passingVal >= minVal) &&
+             (passingVal == null || maxVal == null || passingVal <= maxVal);
+    }
+
+    function isValidPreferences(prefs) {
+      let allowedKeys = [
+        'theme', 'density', 'reducedMotion', 'startOfWeek',
+        'defaultStudyView', 'examUrgentDays', 'examWarnDays',
+        'timerMode', 'pomodoroPreset', 'pomodoroFocusMinutes',
+        'pomodoroBreakMinutes', 'timerSound', 'defaultSessionMinutes',
+        'hideLiveStatus', 'calendarSyncClasses',
+        'calendarSyncExams', 'calendarSyncSessions', 'socialDiscoveryEnabled'
+      ];
+      let theme = prefs.get('theme', null);
+      let examUrgentDays = prefs.get('examUrgentDays', null);
+      let examWarnDays = prefs.get('examWarnDays', null);
+      return prefs is map &&
+             prefs.keys().hasOnly(allowedKeys) &&
+             theme in [null, 'system', 'light', 'dark', 'her'] &&
+             (examUrgentDays is number ? (examUrgentDays >= 1 && examUrgentDays <= 30) : examUrgentDays == null) &&
+             (examWarnDays is number ? (examWarnDays >= 2 && examWarnDays <= 90) : examWarnDays == null) &&
+             (examUrgentDays == null || examWarnDays == null || prefs.examWarnDays > prefs.examUrgentDays) &&
+             isValidOptionalNumber(prefs, 'pomodoroFocusMinutes', 5, 120) &&
+             isValidOptionalNumber(prefs, 'pomodoroBreakMinutes', 1, 60) &&
+             isValidOptionalNumber(prefs, 'defaultSessionMinutes', 15, 240) &&
+             isValidOptionalBool(prefs, 'calendarSyncClasses') &&
+             isValidOptionalBool(prefs, 'calendarSyncExams') &&
+             isValidOptionalBool(prefs, 'calendarSyncSessions') &&
+             isValidOptionalBool(prefs, 'socialDiscoveryEnabled');
+    }
+
+    function isValidUserCoreFields(data) {
+      let email = data.get('email', '____');
+      let name = data.get('name', null);
+      let degreeName = data.get('degreeName', null);
+      let institution = data.get('institution', null);
+      let avatarUrl = data.get('avatarUrl', null);
+      let logoUrl = data.get('logoUrl', null);
+      let totalTargetCFU = data.get('totalTargetCFU', null);
+      let weeklyGoalHours = data.get('weeklyGoalHours', null);
+      let thesisPointsExpected = data.get('thesisPointsExpected', null);
+      return email is string && email.size() > 3 && email.size() <= 254 &&
+             (name is string ? name.size() <= 120 : name == null) &&
+             (degreeName is string ? degreeName.size() <= 160 : degreeName == null) &&
+             (institution is string ? institution.size() <= 160 : institution == null) &&
+             (avatarUrl is string ? avatarUrl.size() <= 2048 : avatarUrl == null) &&
+             (logoUrl is string ? logoUrl.size() <= 2048 : logoUrl == null) &&
+             (totalTargetCFU is number ? (totalTargetCFU >= 0 && totalTargetCFU <= 1000) : totalTargetCFU == null) &&
+             (weeklyGoalHours is number ? (weeklyGoalHours >= 0 && weeklyGoalHours <= 168) : weeklyGoalHours == null) &&
+             (thesisPointsExpected is number ? (thesisPointsExpected >= 0 && thesisPointsExpected <= 100) : thesisPointsExpected == null);
+    }
+
+    function isValidUserTimestamps(data) {
+      let createdAt = data.get('createdAt', null);
+      let updatedAt = data.get('updatedAt', null);
+      let migratedAt = data.get('migratedAt', null);
+      return (createdAt == null || createdAt is string || createdAt is number || createdAt is timestamp) &&
+             (updatedAt == null || updatedAt is string || updatedAt is number || updatedAt is timestamp) &&
+             (migratedAt == null || migratedAt is string || migratedAt is number || migratedAt is timestamp);
+    }
+
+    function isValidUserWorkspaceFields(data) {
+      let courses = data.get('courses', null);
+      let studyLogs = data.get('studyLogs', null);
+      let assignments = data.get('assignments', null);
+      let resourceLinks = data.get('resourceLinks', null);
+      let squadIds = data.get('squadIds', null);
+      let quickNotes = data.get('quickNotes', null);
+      let checklist = data.get('checklist', null);
+      return (courses is list ? courses.size() <= 200 : courses == null) &&
+             (studyLogs is list ? studyLogs.size() <= 2000 : studyLogs == null) &&
+             (assignments is list ? assignments.size() <= 500 : assignments == null) &&
+             (resourceLinks is list ? resourceLinks.size() <= 200 : resourceLinks == null) &&
+             (squadIds is list ? squadIds.size() <= 50 : squadIds == null) &&
+             (quickNotes is string ? quickNotes.size() <= 20000 : (quickNotes is list ? quickNotes.size() <= 500 : quickNotes == null)) &&
+             (checklist is string ? checklist.size() <= 20000 : (checklist is list ? checklist.size() <= 500 : checklist == null));
+    }
+
+    function isValidUserTelemetryFields(data) {
+      let xp = data.get('xp', null);
+      let currentStreak = data.get('currentStreak', null);
+      let minutesStudiedThisWeek = data.get('minutesStudiedThisWeek', null);
+      let tasksCompletedThisWeek = data.get('tasksCompletedThisWeek', null);
+      return (xp is number ? (xp >= 0 && xp <= 100000000) : xp == null) &&
+             (currentStreak is number ? (currentStreak >= 0 && currentStreak <= 10000) : currentStreak == null) &&
+             (minutesStudiedThisWeek is number ? (minutesStudiedThisWeek >= 0 && minutesStudiedThisWeek <= 10080) : minutesStudiedThisWeek == null) &&
+             (tasksCompletedThisWeek is number ? (tasksCompletedThisWeek >= 0 && tasksCompletedThisWeek <= 10000) : tasksCompletedThisWeek == null);
+    }
+
+    function isValidUserPayload(data, userId) {
+      let allowedKeys = [
+        'uid', 'authUid', 'email', 'name', 'studentId',
+        'authProvider', 'emailVerified', 'country', 'customGrading',
+        'preferences', 'calendarIntegrations', 'degreeLevel', 'degreeName',
+        'degreeType', 'totalTargetCFU', 'enrolledYear', 'academicYear',
+        'institution', 'status', 'currentSession', 'weeklyGoalHours',
+        'avatarUrl', 'logoUrl', 'thesisPointsExpected', 'courses',
+        'studyLogs', 'assignments', 'quickNotes', 'checklist',
+        'resourceLinks', 'activeSquadId', 'squadIds', 'xp',
+        'currentStreak', 'minutesStudiedThisWeek', 'tasksCompletedThisWeek',
+        'lastActiveDate', 'createdAt', 'updatedAt', 'updatedBy',
+        'migratedFromEmailId', 'migratedAt'
+      ];
+      let calInt = data.get('calendarIntegrations', null);
+      return userId is string &&
+             userId.size() > 0 &&
+             userId.size() <= 254 &&
+             data.keys().hasOnly(allowedKeys) &&
+             isValidUserCoreFields(data) &&
+             isValidUserTimestamps(data) &&
+             isValidUserWorkspaceFields(data) &&
+             isValidUserTelemetryFields(data) &&
+             (!('customGrading' in data) || data.customGrading == null || isValidCustomGrading(data.customGrading)) &&
+             (!('preferences' in data) || data.preferences == null || isValidPreferences(data.preferences)) &&
+             (calInt == null || (calInt is map && calInt.keys().size() <= 16 && !('moodleToken' in calInt) && !('googleRefreshTokenEnc' in calInt)));
+    }
+
+    function isValidFriendLookupPayload(data, emailHash) {
+      return emailHash.matches('^[a-f0-9]{64}$') &&
+             data.keys().hasOnly(['uid', 'displayName', 'emailHash', 'updatedAt']) &&
+             data.keys().hasAll(['uid', 'displayName', 'emailHash']) &&
+             data.uid is string &&
+             data.uid.size() > 0 &&
+             data.uid.size() <= 254 &&
+             data.emailHash is string &&
+             data.emailHash == emailHash &&
+             data.displayName is string &&
+             data.displayName.size() <= 120 &&
+             isValidOptionalTimestampField(data, 'updatedAt');
+    }
+
+    function isValidFriendProfileStrings(data) {
+      let name = data.get('name', null);
+      let displayName = data.get('displayName', null);
+      let institution = data.get('institution', null);
+      let degreeName = data.get('degreeName', null);
+      let degreeType = data.get('degreeType', null);
+      let academicYear = data.get('academicYear', null);
+      let status = data.get('status', null);
+      let courses = data.get('courses', null);
+      return (name is string ? name.size() <= 120 : name == null) &&
+             (displayName is string ? displayName.size() <= 120 : displayName == null) &&
+             (institution is string ? institution.size() <= 160 : institution == null) &&
+             (degreeName is string ? degreeName.size() <= 160 : degreeName == null) &&
+             (degreeType is string ? degreeType.size() <= 80 : degreeType == null) &&
+             (academicYear is string ? academicYear.size() <= 64 : academicYear == null) &&
+             (status is string ? status.size() <= 64 : status == null) &&
+             (courses is list ? courses.size() <= 200 : courses == null);
+    }
+
+    function isValidFriendProfileMetrics(data) {
+      let weeklyGoalHours = data.get('weeklyGoalHours', null);
+      let minutesThisWeek = data.get('minutesThisWeek', null);
+      let tasksThisWeek = data.get('tasksThisWeek', null);
+      let currentStreak = data.get('currentStreak', null);
+      let xp = data.get('xp', null);
+      let dailyMinutes = data.get('dailyMinutes', null);
+      let subjectMinutes = data.get('subjectMinutes', null);
+      let updatedAt = data.get('updatedAt', null);
+      return (weeklyGoalHours is number ? (weeklyGoalHours >= 0 && weeklyGoalHours <= 168) : weeklyGoalHours == null) &&
+             (minutesThisWeek is number ? (minutesThisWeek >= 0 && minutesThisWeek <= 10080) : minutesThisWeek == null) &&
+             (tasksThisWeek is number ? (tasksThisWeek >= 0 && tasksThisWeek <= 10000) : tasksThisWeek == null) &&
+             (currentStreak is number ? (currentStreak >= 0 && currentStreak <= 10000) : currentStreak == null) &&
+             (xp is number ? (xp >= 0 && xp <= 100000000) : xp == null) &&
+             (dailyMinutes is map ? dailyMinutes.size() <= 14 : dailyMinutes == null) &&
+             (subjectMinutes is map ? subjectMinutes.size() <= 50 : subjectMinutes == null) &&
+             (updatedAt is string ? updatedAt.size() <= 64 : (updatedAt is number ? updatedAt >= 0 : (updatedAt is timestamp || updatedAt == null)));
+    }
+
+    function isValidFriendProfilePayload(data) {
+      let allowedKeys = [
+        'uid', 'name', 'displayName', 'institution', 'degreeName',
+        'degreeType', 'academicYear', 'status', 'weeklyGoalHours',
+        'minutesThisWeek', 'tasksThisWeek', 'currentStreak', 'xp',
+        'dailyMinutes', 'subjectMinutes', 'courses', 'updatedAt'
+      ];
+      return data.keys().hasOnly(allowedKeys) &&
+             data.uid is string &&
+             data.uid.size() > 0 &&
+             data.uid.size() <= 254 &&
+             isValidFriendProfileStrings(data) &&
+             isValidFriendProfileMetrics(data);
+    }
+
+    function isValidFriendshipPayload(data) {
+      let allowedKeys = [
+        'id', 'users', 'requesterUid', 'requesterName',
+        'recipientUid', 'recipientName', 'status', 'createdAt',
+        'updatedAt', 'requesterEmail', 'recipientEmail'
+      ];
+      return data.keys().hasOnly(allowedKeys) &&
+             data.users is list &&
+             data.users.size() == 2 &&
+             data.users[0] is string &&
+             data.users[0].size() > 0 &&
+             data.users[0].size() <= 254 &&
+             data.users[1] is string &&
+             data.users[1].size() > 0 &&
+             data.users[1].size() <= 254 &&
+             data.requesterUid is string &&
+             data.requesterUid.size() > 0 &&
+             data.requesterUid.size() <= 254 &&
+             data.recipientUid is string &&
+             data.recipientUid.size() > 0 &&
+             data.recipientUid.size() <= 254 &&
+             data.requesterUid != data.recipientUid &&
+             data.requesterUid in data.users &&
+             data.recipientUid in data.users &&
+             data.status in ['pending', 'accepted'] &&
+             isValidOptionalString(data, 'id', 512) &&
+             isValidOptionalString(data, 'requesterName', 120) &&
+             isValidOptionalString(data, 'recipientName', 120) &&
+             isValidOptionalString(data, 'requesterEmail', 254) &&
+             isValidOptionalString(data, 'recipientEmail', 254) &&
+             isValidOptionalTimestampField(data, 'createdAt') &&
+             isValidOptionalTimestampField(data, 'updatedAt');
+    }
+
+    function isValidSquadInvitePayload(data, code) {
+      return code.matches('^[A-Z0-9-]{4,20}$') &&
+             data.keys().hasOnly(['code', 'squadId', 'createdBy', 'createdAt']) &&
+             data.keys().hasAll(['code', 'squadId', 'createdBy']) &&
+             data.code is string &&
+             data.code == code &&
+             data.squadId is string &&
+             data.squadId.size() > 0 &&
+             data.squadId.size() <= 128 &&
+             data.createdBy is string &&
+             data.createdBy.size() > 0 &&
+             data.createdBy.size() <= 254 &&
+             isValidOptionalTimestampField(data, 'createdAt');
+    }
+
+    function isValidSquadPayload(data) {
+      let allowedKeys = [
+        'id', 'name', 'code', 'description', 'weeklyGoalHours', 'nextSession',
+        'createdAt', 'createdBy', 'creatorName', 'memberCount', 'memberUids',
+        'lastJoinCode', 'updatedAt'
+      ];
+      return data.keys().hasOnly(allowedKeys) &&
+             (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 100)) &&
+             (!('code' in data) || (data.code is string && data.code.size() >= 4 && data.code.size() <= 20)) &&
+             isValidOptionalString(data, 'id', 128) &&
+             isValidOptionalString(data, 'description', 500) &&
+             isValidOptionalNumber(data, 'weeklyGoalHours', 1, 1000) &&
+             (!('nextSession' in data) || data.nextSession == null || (data.nextSession is map && data.nextSession.size() <= 10)) &&
+             isValidOptionalString(data, 'createdBy', 254) &&
+             isValidOptionalString(data, 'creatorName', 120) &&
+             isValidOptionalNumber(data, 'memberCount', 0, 500) &&
+             isValidOptionalList(data, 'memberUids', 200) &&
+             isValidOptionalString(data, 'lastJoinCode', 20) &&
+             isValidOptionalTimestampField(data, 'createdAt') &&
+             isValidOptionalTimestampField(data, 'updatedAt');
+    }
+
+    function isValidSquadMemberIdentity(data) {
+      return isValidOptionalString(data, 'uid', 254) &&
+             isValidOptionalString(data, 'displayName', 120) &&
+             isValidOptionalString(data, 'email', 254) &&
+             isValidOptionalString(data, 'color', 32) &&
+             isValidOptionalString(data, 'joinedAt', 64) &&
+             isValidOptionalString(data, 'avatarUrl', 2048) &&
+             isValidOptionalString(data, 'status', 64) &&
+             isValidOptionalString(data, 'liveSubject', 160) &&
+             isValidOptionalString(data, 'lastNudgedBy', 120) &&
+             isValidOptionalTimestampField(data, 'updatedAt');
+    }
+
+    function isValidSquadMemberMetrics(data) {
+      let elo = data.get('elo', null);
+      let minutesThisWeek = data.get('minutesThisWeek', null);
+      let tasksThisWeek = data.get('tasksThisWeek', null);
+      let currentStreak = data.get('currentStreak', null);
+      let nudgeCount = data.get('nudgeCount', null);
+      let dailyMinutes = data.get('dailyMinutes', null);
+      let subjectMinutes = data.get('subjectMinutes', null);
+      let liveStartedAt = data.get('liveStartedAt', null);
+      let lastNudgedAt = data.get('lastNudgedAt', null);
+      return (elo is number ? (elo >= 0 && elo <= 1000000) : elo == null) &&
+             (minutesThisWeek is number ? (minutesThisWeek >= 0 && minutesThisWeek <= 10080) : minutesThisWeek == null) &&
+             (tasksThisWeek is number ? (tasksThisWeek >= 0 && tasksThisWeek <= 10000) : tasksThisWeek == null) &&
+             (currentStreak is number ? (currentStreak >= 0 && currentStreak <= 10000) : currentStreak == null) &&
+             (nudgeCount is number ? (nudgeCount >= 0 && nudgeCount <= 100000) : nudgeCount == null) &&
+             (dailyMinutes is map ? dailyMinutes.size() <= 14 : dailyMinutes == null) &&
+             (subjectMinutes is map ? subjectMinutes.size() <= 50 : subjectMinutes == null) &&
+             (liveStartedAt is string ? liveStartedAt.size() <= 64 : (liveStartedAt is number ? liveStartedAt >= 0 : (liveStartedAt is timestamp || liveStartedAt == null))) &&
+             (lastNudgedAt is string ? lastNudgedAt.size() <= 64 : (lastNudgedAt is number ? lastNudgedAt >= 0 : (lastNudgedAt is timestamp || lastNudgedAt == null)));
+    }
+
+    function isValidSquadMember(data, memberId) {
+      let allowedKeys = [
+        'uid', 'displayName', 'email', 'color', 'elo',
+        'minutesThisWeek', 'tasksThisWeek', 'currentStreak',
+        'joinedAt', 'updatedAt', 'avatarUrl',
+        'dailyMinutes', 'subjectMinutes', 'status', 'liveSubject',
+        'liveStartedAt', 'nudgeCount', 'lastNudgedBy', 'lastNudgedAt'
+      ];
+      return memberId is string &&
+             memberId.size() > 0 &&
+             memberId.size() <= 254 &&
+             data.keys().hasOnly(allowedKeys) &&
+             isValidSquadMemberIdentity(data) &&
+             isValidSquadMemberMetrics(data);
+    }
+
+    function isValidSquadSubdoc(data) {
+      let allowedKeys = [
+        'id', 'uid', 'displayName', 'status', 'subject', 'startedAt',
+        'updatedAt', 'type', 'text', 'createdAt', 'durationMinutes',
+        'completedAt', 'courseName', 'url', 'title'
+      ];
+      return data.keys().size() > 0 &&
+             data.keys().size() <= 25 &&
+             data.keys().hasOnly(allowedKeys) &&
+             isValidOptionalString(data, 'id', 128) &&
+             isValidOptionalString(data, 'uid', 254) &&
+             isValidOptionalString(data, 'displayName', 120) &&
+             isValidOptionalString(data, 'status', 64) &&
+             isValidOptionalString(data, 'subject', 160) &&
+             isValidOptionalString(data, 'courseName', 160) &&
+             isValidOptionalString(data, 'url', 2048) &&
+             isValidOptionalString(data, 'title', 200) &&
+             isValidOptionalString(data, 'type', 64) &&
+             isValidOptionalString(data, 'text', 500) &&
+             isValidOptionalNumber(data, 'durationMinutes', 0, 1440) &&
+             isValidOptionalTimestampField(data, 'startedAt') &&
+             isValidOptionalTimestampField(data, 'updatedAt') &&
+             isValidOptionalTimestampField(data, 'createdAt') &&
+             isValidOptionalTimestampField(data, 'completedAt');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profile and academic telemetry (owner-only; legacy email ID permitted get/delete for one-time migration)
+    match /users/{userId} {
+      allow get, delete: if isUserDocOwner(userId) || isLegacyEmailOwner(userId);
+      allow list: if false;
+      allow create: if isUserDocOwner(userId) &&
+                      !('passwordHash' in request.resource.data) &&
+                      isValidUserPayload(request.resource.data, userId);
+      allow update: if isUserDocOwner(userId) &&
+                      !('passwordHash' in request.resource.data) &&
+                      isValidUserPayload(request.resource.data, userId) &&
+                      (!('createdAt' in resource.data) ||
+                       !('createdAt' in request.resource.data) ||
+                       request.resource.data.createdAt == resource.data.createdAt);
+
+      // Owner-only private integration secrets (e.g. Moodle API token, encrypted Google refresh token)
+      match /private/{docId} {
+        allow get, delete: if isUserDocOwner(userId) && docId == 'calendarSecrets';
+        allow list: if false;
+        allow create, update: if isUserDocOwner(userId) &&
+                                docId == 'calendarSecrets' &&
+                                request.resource.data.keys().hasOnly(['moodleToken', 'googleRefreshTokenEnc', 'updatedAt']) &&
+                                isValidOptionalString(request.resource.data, 'moodleToken', 512) &&
+                                isValidOptionalString(request.resource.data, 'googleRefreshTokenEnc', 2048) &&
+                                isValidOptionalTimestampField(request.resource.data, 'updatedAt');
+      }
+    }
+
+    // Tokenized sanitized calendar feeds (read by unguessable hex token; owner-managed writes)
+    match /calendarFeeds/{feedToken} {
+      allow list: if false;
+      allow get: if feedToken.matches('^[a-f0-9]{48,128}$');
+      allow create, update: if isSignedIn() &&
+                               feedToken.matches('^[a-f0-9]{48,128}$') &&
+                               (resource == null || resource.data.ownerUid == request.auth.uid) &&
+                               request.resource.data.keys().hasOnly(['ownerUid', 'updatedAt', 'timezone', 'events']) &&
+                               request.resource.data.ownerUid == request.auth.uid &&
+                               isValidOptionalString(request.resource.data, 'timezone', 64) &&
+                               isValidOptionalTimestampField(request.resource.data, 'updatedAt') &&
+                               request.resource.data.events is list &&
+                               request.resource.data.events.size() <= 500;
+      allow delete: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Exact-email SHA-256 lookup index for friend requests (zero-enumeration)
+    match /friendLookups/{emailHash} {
+      allow get: if isSignedIn() && emailHash.matches('^[a-f0-9]{64}$');
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                      isValidFriendLookupPayload(request.resource.data, emailHash) &&
+                      request.resource.data.uid == request.auth.uid;
+      allow update: if isSignedIn() &&
+                      resource.data.uid == request.auth.uid &&
+                      isValidFriendLookupPayload(request.resource.data, emailHash) &&
+                      request.resource.data.uid == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Privacy-separated, grade-free friend telemetry projection
+    match /friendProfiles/{userId} {
+      allow get: if isUserDocOwner(userId) || isAcceptedFriendOf(userId);
+      allow list: if false;
+      allow create, update: if isUserDocOwner(userId) &&
+                              request.resource.data.uid == request.auth.uid &&
+                              !('grades' in request.resource.data) &&
+                              !('passwordHash' in request.resource.data) &&
+                              isValidFriendProfilePayload(request.resource.data);
+      allow delete: if isUserDocOwner(userId);
+    }
+
+    // UID-keyed bidirectional friendships & friend requests
+    match /friendships/{friendshipId} {
+      allow get: if isSignedIn() && (
+                     (resource != null &&
+                      (request.auth.uid in resource.data.users ||
+                       (authEmail() != '' && authEmail() in resource.data.users))) ||
+                     (resource == null &&
+                      (friendshipId.matches('^' + request.auth.uid + '__.*$') ||
+                       friendshipId.matches('^.*__' + request.auth.uid + '$')))
+                   );
+      allow list: if isSignedIn() &&
+                    (request.auth.uid in resource.data.users ||
+                     (authEmail() != '' && authEmail() in resource.data.users));
+      allow create: if isSignedIn() &&
+                      friendshipId.size() > 0 &&
+                      friendshipId.size() <= 512 &&
+                      isValidFriendshipPayload(request.resource.data) &&
+                      request.resource.data.requesterUid == request.auth.uid &&
+                      request.auth.uid in request.resource.data.users &&
+                      request.resource.data.status == 'pending' &&
+                      (!('id' in request.resource.data) || request.resource.data.id == friendshipId) &&
+                      friendshipId == (request.resource.data.users[0] < request.resource.data.users[1]
+                        ? request.resource.data.users[0] + '__' + request.resource.data.users[1]
+                        : request.resource.data.users[1] + '__' + request.resource.data.users[0]);
+      allow update: if isSignedIn() &&
+                      isValidFriendshipPayload(request.resource.data) &&
+                      request.auth.uid == resource.data.recipientUid &&
+                      request.auth.uid in resource.data.users &&
+                      resource.data.status == 'pending' &&
+                      request.resource.data.status == 'accepted' &&
+                      request.resource.data.users == resource.data.users &&
+                      request.resource.data.requesterUid == resource.data.requesterUid &&
+                      request.resource.data.recipientUid == resource.data.recipientUid &&
+                      (!('createdAt' in resource.data) ||
+                       !('createdAt' in request.resource.data) ||
+                       request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isSignedIn() &&
+                      (request.auth.uid in resource.data.users ||
+                       (authEmail() != '' && authEmail() in resource.data.users));
+    }
+
+    // Invite-code lookup documents for joining squads without listing /squads
+    match /squadInvites/{code} {
+      allow get: if isSignedIn() && code.matches('^[A-Z0-9-]{4,20}$');
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                      isValidSquadInvitePayload(request.resource.data, code) &&
+                      request.resource.data.createdBy == request.auth.uid;
+      allow update: if false;
+      allow delete: if isSignedIn() &&
+                      (resource.data.createdBy == request.auth.uid ||
+                       isSquadCreator(resource.data.squadId));
+    }
+
+    // Squads Hub: Main squad document and subcollections
+    match /squads/{squadId} {
+      allow get: if isSignedIn() &&
+                    (request.auth.uid in resource.data.memberUids ||
+                     (legacyEmailDocId() != '' && legacyEmailDocId() in resource.data.memberUids));
+      allow list: if isSignedIn() &&
+                    (request.auth.uid in resource.data.memberUids ||
+                     (legacyEmailDocId() != '' && legacyEmailDocId() in resource.data.memberUids));
+      allow create: if isSignedIn() &&
+                      squadId.size() > 0 &&
+                      squadId.size() <= 128 &&
+                      isValidSquadPayload(request.resource.data) &&
+                      request.resource.data.name is string &&
+                      request.resource.data.name.size() > 0 &&
+                      request.resource.data.code is string &&
+                      request.resource.data.code.size() >= 4 &&
+                      request.resource.data.createdBy == request.auth.uid &&
+                      request.resource.data.memberUids is list &&
+                      request.auth.uid in request.resource.data.memberUids;
+      allow update: if isSignedIn() &&
+                      squadId.size() > 0 &&
+                      squadId.size() <= 128 &&
+                      isValidSquadPayload(request.resource.data) &&
+                      (!('createdAt' in resource.data) ||
+                       !('createdAt' in request.resource.data) ||
+                       request.resource.data.createdAt == resource.data.createdAt) &&
+                      (
+                        // (a) Joining via invite: non-member adds only their own UID with verified invite code
+                        (!(request.auth.uid in resource.data.memberUids) &&
+                         request.auth.uid in request.resource.data.memberUids &&
+                         request.resource.data.createdBy == resource.data.createdBy &&
+                         request.resource.data.memberUids.hasAll(resource.data.memberUids) &&
+                         request.resource.data.memberUids.size() <= resource.data.memberUids.size() + 1 &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'memberCount', 'updatedAt', 'lastJoinCode']) &&
+                         request.resource.data.lastJoinCode is string &&
+                         request.resource.data.lastJoinCode == resource.data.code &&
+                         exists(/databases/$(database)/documents/squadInvites/$(request.resource.data.lastJoinCode)) &&
+                         get(/databases/$(database)/documents/squadInvites/$(request.resource.data.lastJoinCode)).data.squadId == squadId) ||
+                        // (b) Existing member, creator, or legacy migration updates
+                        ((request.auth.uid in resource.data.memberUids ||
+                          (legacyEmailDocId() != '' && legacyEmailDocId() in resource.data.memberUids)) &&
+                         (
+                           (request.resource.data.createdBy == resource.data.createdBy &&
+                            ((resource.data.createdBy == request.auth.uid ||
+                              (legacyEmailDocId() != '' && resource.data.createdBy == legacyEmailDocId())) ||
+                             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nextSession', 'updatedAt']) ||
+                             (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'memberCount', 'updatedAt']) &&
+                              request.resource.data.memberUids is list &&
+                              resource.data.memberUids.hasAll(request.resource.data.memberUids) &&
+                              !(request.auth.uid in request.resource.data.memberUids) &&
+                              (legacyEmailDocId() == '' || !(legacyEmailDocId() in request.resource.data.memberUids)) &&
+                              request.resource.data.memberUids.concat(
+                                legacyEmailDocId() != ''
+                                  ? [request.auth.uid, legacyEmailDocId()]
+                                  : [request.auth.uid]
+                              ).hasAll(resource.data.memberUids) &&
+                              request.resource.data.memberUids.size() == resource.data.memberUids.size() -
+                                ((request.auth.uid in resource.data.memberUids &&
+                                  legacyEmailDocId() != '' &&
+                                  legacyEmailDocId() != request.auth.uid &&
+                                  legacyEmailDocId() in resource.data.memberUids) ? 2 : 1)))) ||
+                           (request.resource.data.createdBy != resource.data.createdBy &&
+                            (resource.data.createdBy == request.auth.uid ||
+                             (legacyEmailDocId() != '' && resource.data.createdBy == legacyEmailDocId())) &&
+                            (request.resource.data.createdBy in resource.data.memberUids ||
+                             request.resource.data.createdBy == request.auth.uid))
+                         ))
+                      );
+      allow delete: if isSignedIn() &&
+                      (resource.data.createdBy == request.auth.uid ||
+                       (legacyEmailDocId() != '' && resource.data.createdBy == legacyEmailDocId())) &&
+                      resource.data.memberUids.size() <= 1;
+
+      // Squad members
+      match /members/{memberId} {
+        allow get, list: if isSignedIn() &&
+                            (isSquadMember(squadId) || isLegacySquadMember(squadId));
+        allow create, update: if isSignedIn() &&
+                                (isSquadMember(squadId) || isLegacySquadMember(squadId)) &&
+                                (request.auth.uid == memberId ||
+                                 (legacyEmailDocId() != '' && legacyEmailDocId() == memberId)) &&
+                                isValidSquadMember(request.resource.data, memberId);
+        allow delete: if isSignedIn() &&
+                        (isSquadMember(squadId) || isLegacySquadMember(squadId)) &&
+                        (request.auth.uid == memberId ||
+                         (legacyEmailDocId() != '' && legacyEmailDocId() == memberId) ||
+                         isSquadCreator(squadId) ||
+                         isLegacySquadCreator(squadId));
+      }
+
+      // Live Lock-In presence
+      match /presence/{memberId} {
+        allow get, list: if isSignedIn() &&
+                            (isSquadMember(squadId) || isLegacySquadMember(squadId));
+        allow create, update: if isSignedIn() &&
+                                memberId.size() > 0 &&
+                                memberId.size() <= 254 &&
+                                (isSquadMember(squadId) || isLegacySquadMember(squadId)) &&
+                                (request.auth.uid == memberId ||
+                                 (legacyEmailDocId() != '' && legacyEmailDocId() == memberId)) &&
+                                isValidSquadSubdoc(request.resource.data);
+        allow delete: if isSignedIn() &&
+                        (isSquadMember(squadId) || isLegacySquadMember(squadId)) &&
+                        (request.auth.uid == memberId ||
+                         (legacyEmailDocId() != '' && legacyEmailDocId() == memberId) ||
+                         isSquadCreator(squadId) ||
+                         isLegacySquadCreator(squadId));
+      }
+
+      // Squad activity feed
+      match /activities/{activityId} {
+        allow get, list: if isSignedIn() &&
+                            (isSquadMember(squadId) || isLegacySquadMember(squadId));
+        allow create: if isSignedIn() &&
+                        (isSquadMember(squadId) || isLegacySquadMember(squadId)) &&
+                        activityId.size() > 0 &&
+                        activityId.size() <= 254 &&
+                        isValidSquadSubdoc(request.resource.data) &&
+                        (request.resource.data.uid == request.auth.uid ||
+                         isSquadCreator(squadId) ||
+                         isLegacySquadCreator(squadId));
+        allow update: if isSignedIn() &&
+                        (isSquadMember(squadId) || isLegacySquadMember(squadId)) &&
+                        activityId.size() > 0 &&
+                        activityId.size() <= 254 &&
+                        isValidSquadSubdoc(request.resource.data) &&
+                        ((resource.data.uid == request.auth.uid &&
+                          request.resource.data.uid == request.auth.uid) ||
+                         isSquadCreator(squadId) ||
+                         isLegacySquadCreator(squadId));
+        allow delete: if isSignedIn() &&
+                        (isSquadMember(squadId) || isLegacySquadMember(squadId)) &&
+                        (resource.data.uid == request.auth.uid ||
+                         (legacyEmailDocId() != '' && resource.data.uid == legacyEmailDocId()) ||
+                         isSquadCreator(squadId) ||
+                         isLegacySquadCreator(squadId));
+      }
+
+      // Historical ghost racing sessions
+      match /sessions/{sessionId} {
+        allow get, list: if isSignedIn() &&
+                            (isSquadMember(squadId) || isLegacySquadMember(squadId));
+        allow create, update: if isSignedIn() &&
+                                sessionId.size() > 0 &&
+                                sessionId.size() <= 254 &&
+                                (isSquadMember(squadId) || isLegacySquadMember(squadId)) &&
+                                (request.resource.data.uid == request.auth.uid ||
+                                 isSquadCreator(squadId) ||
+                                 isLegacySquadCreator(squadId)) &&
+                                isValidSquadSubdoc(request.resource.data);
+        allow delete: if isSignedIn() &&
+                        (isSquadMember(squadId) || isLegacySquadMember(squadId)) &&
+                        (resource.data.uid == request.auth.uid ||
+                         (legacyEmailDocId() != '' && resource.data.uid == legacyEmailDocId()) ||
+                         isSquadCreator(squadId) ||
+                         isLegacySquadCreator(squadId));
+      }
+    }
+
+    // Legacy / deprecated collections (explicitly locked down)
+    match /emailVerifications/{docId} {
+      allow read, write: if false;
+    }
+
+    match /mail/{docId} {
+      allow read, write: if false;
+    }
+
+    match /test/{docId} {
+      allow read, write: if false;
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

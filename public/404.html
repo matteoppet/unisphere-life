@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>404 - Page not found · UniSphere</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.ico?v=2" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+    <script>
+      try {
+        var r = document.documentElement;
+        var t = null;
+        try {
+          t = localStorage.getItem('unisphere_theme');
+        } catch (e) {}
+        if (t !== 'light' && t !== 'dark' && t !== 'her') {
+          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        r.setAttribute('data-theme', t);
+      } catch (e) {}
+    </script>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f7f9fc;
+        --surface: #ffffff;
+        --border: #e4e4e7;
+        --ink: #09090b;
+        --muted: #52525b;
+        --btn-bg: #09090b;
+        --btn-fg: #fafafa;
+      }
+      html[data-theme="dark"] {
+        --bg: #09090b;
+        --surface: #111113;
+        --border: #27272a;
+        --ink: #fafafa;
+        --muted: #a1a1aa;
+        --btn-bg: #fafafa;
+        --btn-fg: #09090b;
+      }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme="light"]):not([data-theme="her"]) {
+          --bg: #09090b;
+          --surface: #111113;
+          --border: #27272a;
+          --ink: #fafafa;
+          --muted: #a1a1aa;
+          --btn-bg: #fafafa;
+          --btn-fg: #09090b;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", "SF Pro Display", ui-sans-serif, system-ui, "Helvetica Neue", Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .card {
+        width: 100%;
+        max-width: 440px;
+        padding: 32px;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: var(--surface);
+      }
+      .code {
+        margin: 0 0 8px;
+        font-family: "SF Mono", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, monospace;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 24px;
+        line-height: 1.25;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 24px;
+        font-size: 15px;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 38px;
+        padding: 0 16px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration: none;
+      }
+      .btn-primary {
+        background: var(--btn-bg);
+        color: var(--btn-fg);
+      }
+      .btn-secondary {
+        border: 1px solid var(--border);
+        color: var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <img src="/favicon.svg" alt="UniSphere Life" width="36" height="36" style="display:block;margin-bottom:14px;" />
+      <p class="code">404</p>
+      <h1>Page not found</h1>
+      <p>The page you requested does not exist on UniSphere or has moved.</p>
+      <div class="actions">
+        <a href="/" class="btn btn-primary">Back to UniSphere</a>
+        <a href="/pages/login.html#login" class="btn btn-secondary">Log in</a>
+      </div>
+    </main>
+  </body>
+</html>
