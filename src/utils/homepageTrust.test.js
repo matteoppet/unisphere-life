@@ -46,7 +46,7 @@ describe('Homepage trust fixes (matteoppet/unisphere-life#6)', () => {
 
   it('ships real static feature card screenshots and updated hero poster without autoplay', () => {
     const mediaFiles = [
-      'public/media/preview-schedule.png',
+      'public/media/preview-dashboard.png',
       'public/media/preview-courses.png',
       'public/media/preview-exams.png',
       'public/media/intro-poster.jpg',
@@ -59,7 +59,7 @@ describe('Homepage trust fixes (matteoppet/unisphere-life#6)', () => {
 
     const landing = readRepoFile('src/pages/LandingPage.tsx');
     for (const src of [
-      '/media/preview-schedule.png',
+      '/media/preview-dashboard.png',
       '/media/preview-courses.png',
       '/media/preview-exams.png',
       '/media/intro-poster.jpg',
@@ -68,12 +68,12 @@ describe('Homepage trust fixes (matteoppet/unisphere-life#6)', () => {
     }
 
     for (const src of [
-      '/media/preview-schedule.png',
+      '/media/preview-dashboard.png',
       '/media/preview-courses.png',
       '/media/preview-exams.png',
     ]) {
       const escaped = src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const imgMatch = landing.match(new RegExp(`<img[\\s\\S]*?src="${escaped}"[\\s\\S]*?/>`));
+      const imgMatch = landing.match(new RegExp(`<img[\\s\\S]*?src="${escaped}(?:\\?v=[^"]+)?"[\\s\\S]*?/>`));
       assert.ok(imgMatch, `LandingPage.tsx must render an <img> for ${src}`);
       assert.match(imgMatch[0], /alt="[^"]{10,}"/, `${src} image must have descriptive alt text`);
       assert.ok(imgMatch[0].includes('loading="lazy"'), `${src} image must use loading="lazy"`);

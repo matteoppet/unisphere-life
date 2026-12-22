@@ -162,7 +162,7 @@ export function LandingPage() {
                         controls
                         playsInline
                         preload="metadata"
-                        poster="/media/intro-poster.jpg"
+                        poster="/media/intro-poster.jpg?v=2"
                         aria-label="UniSphere 23-second product introduction video"
                         onError={() => setVideoFailed(true)}
                       >
@@ -256,7 +256,7 @@ export function LandingPage() {
                 <div className="gl-dither-panel p-4 sm:p-5">
                   <div className="overflow-hidden border border-[var(--gl-hairline-dark)] bg-[#36353a]">
                     <img
-                      src="/media/preview-schedule.png"
+                      src="/media/preview-dashboard.png"
                       alt="UniSphere dashboard showing weekly focus, study streak, credits, upcoming exams, and unified calendar with Google, Apple, and Moodle sync"
                       width={1499}
                       height={1049}
@@ -290,7 +290,7 @@ export function LandingPage() {
                 <div className="gl-dither-panel p-4 sm:p-5">
                   <div className="overflow-hidden border border-[var(--gl-hairline-dark)] bg-[#36353a]">
                     <img
-                      src="/media/preview-courses.png"
+                      src="/media/preview-courses.png?v=2"
                       alt="UniSphere courses view showing active courses, weekly study pace bars, and credit progress toward graduation"
                       width={1500}
                       height={1047}
