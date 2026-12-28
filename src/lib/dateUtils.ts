@@ -49,6 +49,14 @@ export function formatDuration(minutes: number): string {
   return `${hrs}h ${mins}m`;
 }
 
+export function formatHoursMinutes(minutes: number): string {
+  if (!Number.isFinite(minutes)) return "0h 0m";
+  const safe = Math.max(0, Math.round(minutes));
+  const hrs = Math.floor(safe / 60);
+  const mins = safe % 60;
+  return `${hrs}h ${mins}m`;
+}
+
 export function getDayTotalMinutes(
   sessions: StudySession[],
   isoDate: string

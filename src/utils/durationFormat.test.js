@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { formatDuration } from "../lib/dateUtils.ts";
+import { formatDuration, formatHoursMinutes } from "../lib/dateUtils.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
@@ -39,6 +39,26 @@ describe("formatDuration", () => {
     assert.equal(formatDuration(130), "2h 10m");
     assert.equal(formatDuration(165), "2h 45m");
     assert.equal(formatDuration(505), "8h 25m");
+  });
+});
+
+describe("formatHoursMinutes", () => {
+  it("formats zero, negative, and non-finite inputs as 0h 0m", () => {
+    assert.equal(formatHoursMinutes(0), "0h 0m");
+    assert.equal(formatHoursMinutes(-10), "0h 0m");
+    assert.equal(formatHoursMinutes(Number.NaN), "0h 0m");
+    assert.equal(formatHoursMinutes(Number.POSITIVE_INFINITY), "0h 0m");
+    assert.equal(formatHoursMinutes(Number.NEGATIVE_INFINITY), "0h 0m");
+  });
+
+  it("always includes both hours and minutes", () => {
+    assert.equal(formatHoursMinutes(25), "0h 25m");
+    assert.equal(formatHoursMinutes(45), "0h 45m");
+    assert.equal(formatHoursMinutes(60), "1h 0m");
+    assert.equal(formatHoursMinutes(120), "2h 0m");
+    assert.equal(formatHoursMinutes(155), "2h 35m");
+    assert.equal(formatHoursMinutes(180), "3h 0m");
+    assert.equal(formatHoursMinutes(59.6), "1h 0m");
   });
 });
 

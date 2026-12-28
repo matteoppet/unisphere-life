@@ -300,6 +300,8 @@ export function App({ initialTab }: { initialTab?: NavTab }) {
           store.profileMeta.name || store.userInfo?.displayName || "Student"
         }
         userEmail={store.userInfo?.email ?? ""}
+        studentId={store.profileMeta.studentId}
+        degreeName={store.profileMeta.degreeName}
         syncStatus={store.syncStatus}
         syncError={store.syncError}
         onRetrySync={store.retrySync}
@@ -317,6 +319,7 @@ export function App({ initialTab }: { initialTab?: NavTab }) {
         {store.activeTab === "dashboard" && (
           <DashboardPage
             data={store.data}
+            profileMeta={store.profileMeta}
             preferences={store.preferences}
             gradingSystem={store.gradingSystem}
             totalTargetCFU={store.totalTargetCFU}

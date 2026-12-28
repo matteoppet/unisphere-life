@@ -53,6 +53,8 @@ interface TopNavShellProps {
   onSignOut: () => void;
   userDisplayName: string;
   userEmail: string;
+  studentId?: string;
+  degreeName?: string;
   syncStatus: SyncStatus;
   syncError?: string | null;
   onRetrySync?: () => void;
@@ -106,6 +108,8 @@ export function TopNavShell({
   onSignOut,
   userDisplayName,
   userEmail,
+  studentId,
+  degreeName,
   syncStatus,
   syncError,
   onRetrySync,
@@ -173,7 +177,9 @@ export function TopNavShell({
               {userDisplayName}
             </div>
             <div className="truncate text-[10px] text-[var(--color-muted)]">
-              {userEmail || syncFullLabel}
+              {studentId?.trim()
+                ? `Matr. ${studentId.trim()}${degreeName?.trim() ? ` · ${degreeName.trim()}` : ""}`
+                : userEmail || syncFullLabel}
             </div>
           </div>
         )}
@@ -487,9 +493,16 @@ export function TopNavShell({
                   </span>
                 </span>
               ) : (
-                <span className="truncate text-sm font-semibold tracking-tight text-[var(--color-ink)]">
-                  {TAB_TITLES[activeTab]}
-                </span>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="truncate text-sm font-semibold tracking-tight text-[var(--color-ink)]">
+                    {TAB_TITLES[activeTab]}
+                  </span>
+                  {activeTab === "dashboard" && studentId?.trim() && (
+                    <span className="font-mono-tabular hidden shrink-0 items-center rounded-full border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-2 py-0.5 text-[10px] font-medium text-[var(--color-ink-2)] sm:inline-flex">
+                      MATR. {studentId.trim()}
+                    </span>
+                  )}
+                </div>
               )}
             </div>
 

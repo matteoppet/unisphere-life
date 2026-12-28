@@ -206,7 +206,12 @@ export function DashboardCalendarPanel({
   primaryTabSwitcher,
 }: DashboardCalendarPanelProps) {
   const [viewMode, setViewMode] = useState<CalendarViewMode>("week");
-  const visibleDayCount = useVisibleDayCount();
+  const responsiveDayCount = useVisibleDayCount();
+  const [mobileDays, setMobileDays] = useState<2 | 3 | null>(null);
+  const isDesktopViewport = responsiveDayCount === 5;
+  const visibleDayCount: 2 | 3 | 5 = isDesktopViewport
+    ? 5
+    : (mobileDays ?? responsiveDayCount);
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
   const [enabledSources, setEnabledSources] = useState<Set<CalendarEventSource>>(
     () => new Set(["class", "exam", "session", "google", "apple", "moodle"])
@@ -445,16 +450,42 @@ export function DashboardCalendarPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <SegmentedTabs
-            aria-label="Calendar time scale"
-            value={viewMode}
-            onValueChange={setViewMode}
-            options={[
-              { value: "week", label: `${visibleDayCount} days` },
-              { value: "month", label: "Month" },
-              { value: "year", label: "Year" },
-            ]}
-          />
+          {isDesktopViewport ? (
+            <SegmentedTabs
+              aria-label="Calendar time scale"
+              value={viewMode}
+              onValueChange={setViewMode}
+              options={[
+                { value: "week", label: "5 days" },
+                { value: "month", label: "Month" },
+                { value: "year", label: "Year" },
+              ]}
+            />
+          ) : (
+            <SegmentedTabs<"2d" | "3d" | "month">
+              aria-label="Calendar time scale"
+              value={
+                viewMode === "month"
+                  ? "month"
+                  : visibleDayCount === 3
+                    ? "3d"
+                    : "2d"
+              }
+              onValueChange={(next) => {
+                if (next === "month") {
+                  setViewMode("month");
+                } else {
+                  setMobileDays(next === "3d" ? 3 : 2);
+                  setViewMode("week");
+                }
+              }}
+              options={[
+                { value: "2d", label: "2 days" },
+                { value: "3d", label: "3 days" },
+                { value: "month", label: "Month" },
+              ]}
+            />
+          )}
 
           {hasAnyIntegration && (
             <Button

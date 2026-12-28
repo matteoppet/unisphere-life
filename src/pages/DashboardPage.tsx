@@ -1,14 +1,11 @@
 import { useMemo, useState } from "react";
 import {
-  Calendar,
-  Clock,
   ExternalLink,
   Plus,
   Settings2,
   Trash2,
 } from "lucide-react";
 import { Button, ProgressBar } from "@heroui/react";
-import { SegmentedTabs } from "@/components/ui/WorkspaceControls";
 import { format, isToday } from "date-fns";
 import type {
   AcademicData,
@@ -19,33 +16,33 @@ import type {
   StudyViewMode,
   UnifiedCalendarEvent,
   UserPreferences,
+  UserProfileMeta,
 } from "@/types/academic";
 import { DashboardCalendarPanel } from "@/components/calendar/DashboardCalendarPanel";
 import { resolveAccentColorByHue } from "@/lib/cardPalette";
 import {
   formatDuration,
+  formatHoursMinutes,
   formatShortDate,
   getCourseWeeklyMinutes,
   getCurrentAndLongestStreak,
   getExamCountdown,
   getIntensityLevel,
   getWeekBounds,
+  safeParseISODate,
   toISODate,
 } from "@/lib/dateUtils";
-import { IndexTrayFigure } from "@/components/hairline/IndexTrayFigure";
 import {
-  computeWorkspaceMediaSummary,
   isSplitEsoneroExam,
   resolveNextExamSchedule,
+  computeWorkspaceMediaSummary,
 } from "../utils/examEsoneri.js";
-import {
-  formatAveragePrimary,
-  resolveGradingSystem,
-} from "../utils/gradingSystems.js";
+import { resolveGradingSystem } from "../utils/gradingSystems.js";
 import { resolveDashboardExamsUrgency } from "../utils/dashboardUrgency.js";
 
 interface DashboardPageProps {
   data: AcademicData;
+  profileMeta?: UserProfileMeta;
   preferences?: UserPreferences;
   gradingSystem?: ResolvedGradingSystem;
   totalTargetCFU?: number;
@@ -79,6 +76,7 @@ const HEAT_LEVEL_VARS = [
 
 export function DashboardPage({
   data,
+  profileMeta,
   preferences,
   gradingSystem,
   totalTargetCFU,
@@ -102,7 +100,6 @@ export function DashboardPage({
   onOpenCourseWorkspace,
 }: DashboardPageProps) {
   const [manageLinks, setManageLinks] = useState(false);
-  const [workspaceTab, setWorkspaceTab] = useState<"calendar" | "activity">("calendar");
 
   const resolvedWeekStartsOn: 0 | 1 =
     weekStartsOn ?? (preferences?.startOfWeek === "sun" ? 0 : 1);
@@ -116,55 +113,64 @@ export function DashboardPage({
     [data.courses]
   );
 
-  const { weekDays, weekHoursArray, weeklyMinutes, weekDayEntries, maxDayMinutes } =
-    useMemo(() => {
-      const { days } = getWeekBounds(new Date(), resolvedWeekStartsOn);
-      const entries = days.map((date) => {
-        const iso = toISODate(date);
-        const daySessions = data.sessions
-          .filter((s) => s.date === iso)
-          .sort((a, b) => a.startTime.localeCompare(b.startTime));
-        const minutes = daySessions.reduce(
-          (sum, s) => sum + s.durationMinutes,
-          0
-        );
-        return {
-          date,
-          iso,
-          dayShort: format(date, "EEE"),
-          dayFull: format(date, "EEEE"),
-          dayNum: format(date, "d"),
-          isToday: isToday(date),
-          minutes,
-          level: getIntensityLevel(minutes),
-          sessions: daySessions,
-        };
-      });
-
-      const hrs = entries.map((e) => e.minutes / 60);
-      const total = entries.reduce((sum, e) => sum + e.minutes, 0);
-      const maxMins = Math.max(60, ...entries.map((e) => e.minutes));
-
+  const {
+    weeklyMinutes,
+    weeklySessionsCount,
+    weekDayEntries,
+    maxDayMinutes,
+    recentWeekSessions,
+  } = useMemo(() => {
+    const { days } = getWeekBounds(new Date(), resolvedWeekStartsOn);
+    const weekIsoSet = new Set(days.map((d) => toISODate(d)));
+    const entries = days.map((date) => {
+      const iso = toISODate(date);
+      const daySessions = data.sessions
+        .filter((s) => s.date === iso)
+        .sort((a, b) => a.startTime.localeCompare(b.startTime));
+      const minutes = daySessions.reduce(
+        (sum, s) => sum + s.durationMinutes,
+        0
+      );
       return {
-        weekDays: days,
-        weekHoursArray: hrs,
-        weeklyMinutes: total,
-        weekDayEntries: entries,
-        maxDayMinutes: maxMins,
+        date,
+        iso,
+        dayShort: format(date, "EEE"),
+        dayFull: format(date, "EEEE"),
+        dayNum: format(date, "d"),
+        isToday: isToday(date),
+        minutes,
+        level: getIntensityLevel(minutes),
+        sessions: daySessions,
       };
-    }, [data.sessions, resolvedWeekStartsOn]);
+    });
+
+    const total = entries.reduce((sum, e) => sum + e.minutes, 0);
+    const maxMins = Math.max(60, ...entries.map((e) => e.minutes));
+    const weekSessions = data.sessions.filter((s) => weekIsoSet.has(s.date));
+    const sortedPool = (weekSessions.length > 0 ? weekSessions : data.sessions)
+      .slice()
+      .sort((a, b) => {
+        const cmpDate = b.date.localeCompare(a.date);
+        if (cmpDate !== 0) return cmpDate;
+        return (b.startTime || "").localeCompare(a.startTime || "");
+      })
+      .slice(0, 3);
+
+    return {
+      weeklyMinutes: total,
+      weeklySessionsCount: weekSessions.length,
+      weekDayEntries: entries,
+      maxDayMinutes: maxMins,
+      recentWeekSessions: sortedPool,
+    };
+  }, [data.sessions, resolvedWeekStartsOn]);
 
   const streak = useMemo(
     () => getCurrentAndLongestStreak(data.sessions),
     [data.sessions]
   );
 
-  const totalUpcomingExamsCount = useMemo(
-    () => data.exams.filter((e) => !e.completed).length,
-    [data.exams]
-  );
-
-  const upcomingExamItems = useMemo(() => {
+  const allUpcomingExams = useMemo(() => {
     return data.exams
       .filter((e) => !e.completed)
       .map((exam) => {
@@ -189,9 +195,15 @@ export function DashboardPage({
         const aDate = a.displayDate || "9999-12-31";
         const bDate = b.displayDate || "9999-12-31";
         return aDate.localeCompare(bDate);
-      })
-      .slice(0, 4);
+      });
   }, [data.exams, resolvedUrgentDays, resolvedWarnDays]);
+
+  const totalUpcomingExamsCount = allUpcomingExams.length;
+  const urgentExamsCount = useMemo(
+    () => allUpcomingExams.filter((item) => item.countdown?.tone === "urgent").length,
+    [allUpcomingExams]
+  );
+  const upcomingExamItems = allUpcomingExams.slice(0, 4);
 
   const examsUrgency = useMemo(
     () =>
@@ -201,19 +213,10 @@ export function DashboardPage({
     [upcomingExamItems]
   );
 
-  const examsUrgencyBorderClass =
-    examsUrgency.accentTone === "urgent"
-      ? "border-l-[3px] border-l-[var(--color-danger)]"
-      : examsUrgency.accentTone === "soon"
-        ? "border-l-[3px] border-l-[var(--color-warning)]"
-        : examsUrgency.accentTone === "normal"
-          ? "border-l-[3px] border-l-[var(--color-rule-strong)]"
-          : "";
-
-  const courseById = useMemo(() => {
-    const map = new Map(data.courses.map((c) => [c.id, c]));
-    return map;
-  }, [data.courses]);
+  const courseById = useMemo(
+    () => new Map(data.courses.map((c) => [c.id, c])),
+    [data.courses]
+  );
 
   const activeGradingSystem = useMemo(
     () => gradingSystem ?? resolveGradingSystem("IT"),
@@ -234,159 +237,172 @@ export function DashboardPage({
     1,
     totalTargetCFU ?? activeGradingSystem.defaultTargetCredits ?? 180
   );
+  const remainingCredits = Math.max(
+    0,
+    safeTargetCredits - mediaSummary.totalGradedCFU
+  );
   const creditProgressPct = Math.min(
     100,
     Math.round((mediaSummary.totalGradedCFU / safeTargetCredits) * 100)
   );
 
-  const workspaceTabSwitcher = (
-    <SegmentedTabs
-      aria-label="Dashboard schedule and activity"
-      value={workspaceTab}
-      onValueChange={setWorkspaceTab}
-      options={[
-        {
-          value: "calendar",
-          label: (
-            <span className="inline-flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Calendar</span>
-            </span>
-          ),
-        },
-        {
-          value: "activity",
-          label: (
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Study activity</span>
-            </span>
-          ),
-        },
-      ]}
-    />
-  );
-
-  const nextExamItem = upcomingExamItems[0] ?? null;
-  const weeklyGoalPct =
+  const resolvedWeeklyGoal =
     typeof weeklyGoalHours === "number" && weeklyGoalHours > 0
-      ? Math.min(100, Math.round((weeklyMinutes / (weeklyGoalHours * 60)) * 100))
+      ? weeklyGoalHours
+      : typeof profileMeta?.weeklyGoalHours === "number" &&
+          profileMeta.weeklyGoalHours > 0
+        ? profileMeta.weeklyGoalHours
+        : null;
+
+  const weeklyGoalPct =
+    resolvedWeeklyGoal !== null
+      ? Math.min(
+          100,
+          Math.round((weeklyMinutes / (resolvedWeeklyGoal * 60)) * 100)
+        )
       : null;
 
+  const studentId = profileMeta?.studentId?.trim() ?? "";
+  const matricolaSubtext =
+    [profileMeta?.degreeName?.trim(), profileMeta?.institution?.trim()]
+      .filter(Boolean)
+      .join(" · ") || "Add student ID in Settings";
+
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <h1 className="sr-only">Dashboard</h1>
 
-      {/* Dusk Ruled Tally Strip (single containment, vertical hairlines) */}
+      {/* Must-Have 1: 4-Column Ruled Academic Telemetry Strip */}
       <section
         aria-label="Academic telemetry overview"
         className="dusk-tally grid grid-cols-2 divide-y divide-[var(--color-rule)] lg:grid-cols-4 lg:divide-x lg:divide-y-0"
       >
+        {/* Matricola */}
         <div className="p-4">
           <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
-            <span>Weekly focus</span>
-            {weeklyGoalPct !== null && (
-              <span className="font-mono-tabular font-medium text-[var(--color-link)]">
-                {weeklyGoalPct}%
+            <span>Matricola</span>
+            {studentId ? (
+              <span className="font-mono-tabular rounded-full bg-[var(--color-success-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--color-success)]">
+                Active
               </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onNavigate("settings")}
+                className="font-mono-tabular rounded-full border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-2 py-0.5 text-[10px] font-medium text-[var(--color-link)] transition-colors hover:bg-[var(--color-paper-3)]"
+              >
+                Set ID
+              </button>
             )}
           </div>
-          <div className="font-mono-tabular mt-1.5 text-xl font-medium tracking-tight text-[var(--color-ink)] sm:text-2xl">
-            {formatDuration(weeklyMinutes)}
+          <div className="font-mono-tabular mt-1.5 truncate text-xl font-medium tracking-tight text-[var(--color-ink)] sm:text-2xl">
+            {studentId || "Not set"}
           </div>
-          <div className="mt-1 text-xs text-[var(--color-muted)]">
-            {typeof weeklyGoalHours === "number" && weeklyGoalHours > 0
-              ? `Goal: ${weeklyGoalHours}h this week`
-              : "Set a goal in Settings"}
+          <div className="mt-1 truncate text-xs text-[var(--color-muted)]">
+            {matricolaSubtext}
           </div>
-          {weeklyGoalPct !== null && (
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden bg-[var(--color-paper-3)]">
-              <div
-                className="h-full w-full origin-left bg-[var(--color-accent)] transition-transform duration-300"
-                style={{ transform: `scaleX(${weeklyGoalPct / 100})` }}
-              />
-            </div>
-          )}
         </div>
 
+        {/* CFU Gained */}
         <div className="border-l border-[var(--color-rule)] p-4 lg:border-l-0">
-          <div className="text-xs text-[var(--color-muted)]">Study streak</div>
-          <div className="font-mono-tabular mt-1.5 text-xl font-medium tracking-tight text-[var(--color-success)] sm:text-2xl">
-            {streak.current}d
-          </div>
-          <div className="mt-1 text-xs text-[var(--color-muted)]">
-            Best streak:{" "}
-            <span className="font-mono-tabular font-medium text-[var(--color-ink-2)]">
-              {streak.longest}d
-            </span>
-          </div>
-        </div>
-
-        <div className="p-4">
           <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
-            <span>Credits &amp; avg</span>
-            <span className="font-mono-tabular font-medium text-[var(--color-ink-2)]">
+            <span className="truncate">
+              {activeGradingSystem.creditLabel} gained
+            </span>
+            <span className="font-mono-tabular shrink-0 rounded-full bg-[var(--color-paper-2)] px-2 py-0.5 text-[10px] font-medium text-[var(--color-ink-2)]">
               {creditProgressPct}%
             </span>
           </div>
           <div className="font-mono-tabular mt-1.5 text-xl font-medium tracking-tight text-[var(--color-ink)] sm:text-2xl">
             {mediaSummary.totalGradedCFU}
             <span className="text-sm font-normal text-[var(--color-muted)]">
-              {" "}/ {safeTargetCredits}
+              {" "}
+              / {safeTargetCredits}
             </span>
           </div>
           <div className="mt-1 truncate text-xs text-[var(--color-muted)]">
-            {mediaSummary.gradedExamsCount > 0
-              ? `${activeGradingSystem.primaryAverageLabel}: ${mediaSummary.primaryAverageText}`
-              : "No graded exams yet"}
+            {mediaSummary.gradedExamsCount} passed · {remainingCredits}{" "}
+            {activeGradingSystem.creditLabel} left
+          </div>
+          <div className="mt-2.5 h-1.5 w-full overflow-hidden bg-[var(--color-paper-3)]">
+            <div
+              className="h-full w-full origin-left bg-[var(--color-accent)] transition-transform duration-300"
+              style={{ transform: `scaleX(${creditProgressPct / 100})` }}
+            />
           </div>
         </div>
 
-        <div className="border-l border-[var(--color-rule)] p-4 lg:border-l-0">
-          <div className="text-xs text-[var(--color-muted)]">Next exam</div>
-          <div
-            className={`font-mono-tabular mt-1.5 text-xl font-medium tracking-tight sm:text-2xl ${
-              nextExamItem?.countdown?.tone === "urgent"
-                ? "text-[var(--color-danger)]"
-                : nextExamItem?.countdown?.tone === "soon"
-                  ? "text-[var(--color-warning)]"
-                  : "text-[var(--color-ink)]"
-            }`}
-          >
-            {nextExamItem?.countdown
-              ? nextExamItem.countdown.label
-              : totalUpcomingExamsCount > 0
-                ? "TBA"
-                : "All clear"}
+        {/* Weekly Study Hours */}
+        <div className="p-4">
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
+            <span>Weekly study</span>
+            {weeklyGoalPct !== null && (
+              <span className="font-mono-tabular shrink-0 rounded-full bg-[var(--color-success-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--color-link)]">
+                {weeklyGoalPct}%
+              </span>
+            )}
+          </div>
+          <div className="font-mono-tabular mt-1.5 text-xl font-medium tracking-tight text-[var(--color-link)] sm:text-2xl">
+            {formatDuration(weeklyMinutes)}
           </div>
           <div className="mt-1 truncate text-xs text-[var(--color-muted)]">
-            {nextExamItem
-              ? `${courseById.get(nextExamItem.exam.courseId)?.code ?? "Exam"} ${nextExamItem.exam.title}`
-              : "No upcoming exams"}
+            {resolvedWeeklyGoal !== null
+              ? `Goal: ${resolvedWeeklyGoal}h · Streak ${streak.current}d (Best ${streak.longest}d)`
+              : `Streak ${streak.current}d (Best ${streak.longest}d)`}
+          </div>
+          {weeklyGoalPct !== null && (
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden bg-[var(--color-paper-3)]">
+              <div
+                className="h-full w-full origin-left bg-[var(--color-heat-3)] transition-transform duration-300"
+                style={{ transform: `scaleX(${weeklyGoalPct / 100})` }}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Media (Grade Average) */}
+        <div className="border-l border-[var(--color-rule)] p-4 lg:border-l-0">
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
+            <span className="truncate">
+              {activeGradingSystem.primaryAverageLabel}
+            </span>
+            <span className="font-mono-tabular shrink-0 rounded-full bg-[var(--color-paper-2)] px-2 py-0.5 text-[10px] font-medium text-[var(--color-ink-2)]">
+              {activeGradingSystem.max}-pt
+            </span>
+          </div>
+          <div className="font-mono-tabular mt-1.5 text-xl font-medium tracking-tight text-[var(--color-ink)] sm:text-2xl">
+            {mediaSummary.gradedExamsCount > 0
+              ? mediaSummary.primaryAverageText
+              : activeGradingSystem.emptyAverageText}
+          </div>
+          <div className="mt-1 truncate text-xs text-[var(--color-muted)]">
+            {mediaSummary.gradedExamsCount > 0
+              ? `${activeGradingSystem.secondarySummaryLabel}: ${mediaSummary.secondarySummaryText}`
+              : "No graded exams yet"}
           </div>
         </div>
       </section>
 
-      {/* Top quick-launch utility bar (mobile + desktop, scrolls naturally) */}
+      {/* Must-Have 6: Quick Links Utility Bar */}
       <section
         aria-label="Quick school links"
-        className="obsidian-glass rounded-[var(--radius-lg)] px-3.5 py-2.5"
+        className="obsidian-glass px-4 py-2.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h2 className="shrink-0 text-xs font-semibold text-[var(--color-muted)] sm:order-1">
-            School access
+          <h2 className="font-mono-tabular shrink-0 text-[11px] font-normal uppercase tracking-wider text-[var(--color-muted)] sm:order-1">
+            Quick links
           </h2>
 
-          <div className="flex shrink-0 items-center gap-1 sm:order-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:order-3">
             <button
               type="button"
               onClick={() => setManageLinks((v) => !v)}
               aria-label={manageLinks ? "Done managing links" : "Manage links"}
               title={manageLinks ? "Done" : "Manage links"}
-              className={`inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] transition-colors ${
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] border transition-colors ${
                 manageLinks
-                  ? "bg-[var(--color-accent-soft)] text-[var(--color-link)]"
-                  : "text-[var(--color-muted)] hover:bg-[var(--color-paper-3)] hover:text-[var(--color-ink)]"
+                  ? "border-[var(--color-rule-strong)] bg-[var(--color-accent-soft)] text-[var(--color-link)]"
+                  : "border-[var(--color-rule)] bg-[var(--color-paper-2)] text-[var(--color-ink-2)] hover:bg-[var(--color-paper-3)]"
               }`}
             >
               <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -396,16 +412,17 @@ export function DashboardPage({
               onClick={onOpenAddLink}
               aria-label="Add school link"
               title="Add school link"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-muted)] hover:bg-[var(--color-paper-3)] hover:text-[var(--color-ink)]"
+              className="inline-flex h-7 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-surface)] px-2.5 text-xs font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-paper-2)]"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <Plus className="h-3 w-3" aria-hidden="true" />
+              <span>Add</span>
             </button>
           </div>
 
           <div className="flex w-full min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-2 sm:w-auto sm:flex-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
             {data.schoolLinks.length === 0 ? (
               <span className="text-xs text-[var(--color-muted)]">
-                No links saved.
+                No quick links saved yet.
               </span>
             ) : (
               data.schoolLinks.map((link) => (
@@ -439,13 +456,13 @@ export function DashboardPage({
         </div>
       </section>
 
-      {/* Main 2-column desktop workspace / Option A vertical ordering on mobile (< lg) */}
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-stretch lg:gap-3.5">
-        {/* Left column (unwrapped on < lg via contents for mobile priority ordering) */}
-        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3.5">
-          {/* Single Tabbed Widget: Calendar & Study Activity */}
-          <div className="order-1 flex min-w-0 flex-col lg:order-none lg:flex-1">
-            {calendarIntegrations && workspaceTab === "calendar" ? (
+      {/* Main 2-Column SaaS Workspace Grid */}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_356px] lg:items-start lg:gap-4">
+        {/* Left Column */}
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+          {/* Must-Have 4: Responsive Multi-Day Calendar (5 days Desktop, 2/3 days Mobile) */}
+          {calendarIntegrations && (
+            <div className="order-1 flex min-w-0 flex-col lg:order-none">
               <DashboardCalendarPanel
                 courses={data.courses}
                 exams={data.exams}
@@ -464,182 +481,12 @@ export function DashboardPage({
                 onOpenLogSession={onOpenLogSession}
                 onEditCourse={onOpenEditCourse}
                 onOpenStudyDay={(date) => onNavigate("study", "day", date)}
-                primaryTabSwitcher={workspaceTabSwitcher}
               />
-            ) : (
-            <section className="gh-panel flex flex-1 flex-col overflow-hidden">
-              <div className="gh-panel-header flex flex-wrap items-center justify-between gap-2">
-                {calendarIntegrations ? (
-                  workspaceTabSwitcher
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <Clock
-                      className="h-4 w-4 text-[var(--color-muted)]"
-                      aria-hidden="true"
-                    />
-                    <h2 className="text-sm font-semibold text-[var(--color-ink)]">
-                      Study activity
-                    </h2>
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onNavigate("study", "week")}
-                  className="text-xs font-medium text-[var(--color-link)] hover:underline"
-                >
-                  Full log
-                </button>
-              </div>
-
-            <div className="grid grid-cols-3 divide-x divide-[var(--color-rule)] border-b border-[var(--color-rule)]">
-              <div className="px-3 py-2">
-                <div className="text-xs text-[var(--color-muted)]">
-                  This week
-                </div>
-                <div className="font-mono-tabular mt-0.5 text-base font-semibold text-[var(--color-ink)]">
-                  {formatDuration(weeklyMinutes)}
-                  {typeof weeklyGoalHours === "number" && weeklyGoalHours > 0 && (
-                    <span className="text-xs font-normal text-[var(--color-muted)]">
-                      {" "}
-                      / {weeklyGoalHours}h
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="px-3 py-2">
-                <div className="text-xs text-[var(--color-muted)]">
-                  Current streak
-                </div>
-                <div className="font-mono-tabular mt-0.5 text-base font-semibold text-[var(--color-ink)]">
-                  {streak.current}d
-                </div>
-              </div>
-              <div className="px-3 py-2">
-                <div className="text-xs text-[var(--color-muted)]">
-                  Sessions logged
-                </div>
-                <div className="font-mono-tabular mt-0.5 text-base font-semibold text-[var(--color-ink)]">
-                  {data.sessions.length}
-                </div>
-              </div>
             </div>
-
-            {/* Horizontal 7-day week columns with compact session logs inside each day */}
-            <div className="flex-1 overflow-x-auto">
-              <div
-                role="group"
-                aria-label="Current 7-day study hours and sessions"
-                className="grid h-full min-w-[580px] grid-cols-7 divide-x divide-[var(--color-rule)]"
-              >
-                {weekDayEntries.map((entry) => {
-                  const barPct =
-                    entry.minutes > 0
-                      ? Math.max(
-                          12,
-                          Math.round((entry.minutes / maxDayMinutes) * 100)
-                        )
-                      : 0;
-                  return (
-                    <div key={entry.iso} className="@container flex min-w-0 flex-col">
-                      <button
-                        type="button"
-                        onClick={() => onNavigate("study", "day", entry.date)}
-                        className="flex flex-col items-start gap-1.5 whitespace-nowrap px-2 py-2 text-left transition-colors duration-[var(--dur-micro)] hover:bg-[var(--color-paper-2)]"
-                      >
-                        <div className="flex w-full items-baseline justify-between gap-1 text-xs">
-                          <span
-                            className={`truncate ${
-                              entry.isToday
-                                ? "font-semibold text-[var(--color-link)]"
-                                : "font-medium text-[var(--color-ink-2)]"
-                            }`}
-                          >
-                            <span className="hidden @[124px]:inline">{entry.dayFull}</span>
-                            <span className="@[124px]:hidden">{entry.dayShort}</span>
-                          </span>
-                          <span className="font-mono-tabular text-[11px] text-[var(--color-muted)]">
-                            {entry.dayNum}
-                          </span>
-                        </div>
-
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-heat-0)]">
-                          <div
-                            className="h-full rounded-full"
-                            style={{
-                              width: `${barPct}%`,
-                              backgroundColor: HEAT_LEVEL_VARS[entry.level],
-                            }}
-                          />
-                        </div>
-
-                        <span
-                          className={`font-mono-tabular text-xs font-semibold ${
-                            entry.minutes > 0
-                              ? "text-[var(--color-ink)]"
-                              : "text-[var(--color-muted)]"
-                          }`}
-                        >
-                          {formatDuration(entry.minutes)}
-                        </span>
-                      </button>
-
-                      <div className="flex flex-1 flex-col gap-1 border-t border-[var(--color-rule)] bg-[var(--color-surface)] p-1">
-                        {entry.sessions.length === 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => onOpenLogSession(undefined, entry.iso)}
-                            aria-label={`Log study session on ${entry.dayFull} ${entry.dayNum}`}
-                            className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] px-1.5 py-1 text-left text-[11px] whitespace-nowrap text-[var(--color-muted)] hover:bg-[var(--color-paper-2)] hover:text-[var(--color-link)]"
-                          >
-                            <Plus className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            <span>Log</span>
-                          </button>
-                        ) : (
-                          entry.sessions.map((session) => {
-                            const course = courseById.get(session.courseId);
-                            const accentColor = resolveAccentColorByHue(course?.colorHue);
-                            return (
-                              <button
-                                key={session.id}
-                                type="button"
-                                onClick={() =>
-                                  onNavigate("study", "day", entry.date)
-                                }
-                                title={`${session.startTime} ${
-                                  course?.code ?? ""
-                                } ${session.topic} (${formatDuration(
-                                  session.durationMinutes
-                                )})`}
-                                style={{ borderLeft: `3px solid ${accentColor}` }}
-                                className="flex w-full min-w-0 flex-col gap-0.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-rule)] bg-[var(--color-surface)] px-1.5 py-1 text-left transition-colors duration-[var(--dur-micro)] hover:bg-[var(--color-paper-2)]"
-                              >
-                                <div className="flex w-full items-center justify-between gap-1">
-                                  <span className="font-mono-tabular truncate text-[11px] font-medium text-[var(--color-ink-2)]">
-                                    {course?.code ?? "Course"}
-                                  </span>
-                                  <span className="font-mono-tabular shrink-0 text-[11px] text-[var(--color-muted)]">
-                                    {formatDuration(session.durationMinutes)}
-                                  </span>
-                                </div>
-                                <span className="w-full truncate text-[11px] text-[var(--color-ink)]">
-                                  {session.topic}
-                                </span>
-                              </button>
-                            );
-                          })
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
           )}
-          </div>
 
-          {/* Active Courses (Pinned Repo Grid) */}
-          <section className="order-3 flex flex-col gap-2 lg:order-none">
+          {/* Must-Have 2: Active Courses (2x2 Desktop Grid / Stacked Mobile) */}
+          <section className="order-4 flex flex-col gap-2.5 lg:order-none">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-sm font-semibold text-[var(--color-ink)]">
                 Active courses
@@ -649,9 +496,9 @@ export function DashboardPage({
                 onClick={() => onNavigate("courses")}
                 className="text-xs font-medium text-[var(--color-link)] hover:underline"
               >
-                {activeCourses.length > 4
-                  ? `All courses (${activeCourses.length})`
-                  : "All courses"}
+                {activeCourses.length > 0
+                  ? `All courses (${activeCourses.length}) →`
+                  : "All courses →"}
               </button>
             </div>
 
@@ -669,7 +516,7 @@ export function DashboardPage({
                 </Button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {activeCourses.slice(0, 4).map((course) => {
                   const weeklyMins = getCourseWeeklyMinutes(
                     data.sessions,
@@ -699,7 +546,7 @@ export function DashboardPage({
                         }
                         onOpenCourseWorkspace(course.id);
                       }}
-                      className={`gh-panel flex flex-col justify-between gap-2.5 p-3${
+                      className={`gh-panel flex flex-col justify-between gap-3 p-3.5${
                         onOpenCourseWorkspace
                           ? " cursor-pointer transition-colors hover:border-[var(--color-rule-strong)] hover:bg-[var(--color-paper-2)]/50"
                           : ""
@@ -707,10 +554,17 @@ export function DashboardPage({
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <span className="font-mono-tabular text-xs font-medium text-[var(--color-ink-2)]">
-                            {course.code}
-                          </span>
-                          <h3 className="mt-0.5 truncate text-sm font-semibold text-[var(--color-ink)]">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono-tabular text-xs font-medium text-[var(--color-ink-2)]">
+                              {course.code}
+                            </span>
+                            {course.credits > 0 && (
+                              <span className="font-mono-tabular inline-flex items-center rounded-full bg-[var(--color-paper-2)] px-1.5 py-0.5 text-[10px] font-medium leading-none text-[var(--color-ink-2)]">
+                                {course.credits} {activeGradingSystem.creditLabel}
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="mt-1 truncate text-sm font-semibold text-[var(--color-ink)]">
                             <a
                               href={`/pages/courses.html?course=${encodeURIComponent(course.id)}`}
                               onClick={(e) => {
@@ -742,20 +596,21 @@ export function DashboardPage({
                             variant="outline"
                             size="sm"
                             onPress={() => onOpenLogSession(course.id)}
-                            className="h-[26px] shrink-0 px-2 text-xs"
+                            className="h-[28px] shrink-0 px-2.5 text-xs"
                           >
                             Log
                           </Button>
                         </div>
                       </div>
 
-                      <div className="flex flex-col gap-1">
+                      <div className="flex flex-col gap-1.5">
                         <div className="flex items-center justify-between gap-2 text-[11px]">
                           <span className="truncate text-[var(--color-muted)]">
                             {course.schedule}
                           </span>
                           <span className="font-mono-tabular shrink-0 text-[var(--color-ink-2)]">
-                            {formatDuration(weeklyMins)} / {formatDuration(Math.round(safeTarget * 60))}
+                            {formatDuration(weeklyMins)} /{" "}
+                            {formatDuration(Math.round(safeTarget * 60))}
                           </span>
                         </div>
                         <ProgressBar
@@ -763,7 +618,7 @@ export function DashboardPage({
                           value={pct}
                           size="sm"
                         >
-                          <ProgressBar.Track className="h-1.5 rounded-full bg-[var(--color-paper-3)]">
+                          <ProgressBar.Track className="h-[5px] rounded-full bg-[var(--color-paper-3)]">
                             <ProgressBar.Fill className="rounded-full bg-[var(--color-accent)]" />
                           </ProgressBar.Track>
                         </ProgressBar>
@@ -774,108 +629,15 @@ export function DashboardPage({
               </div>
             )}
           </section>
-
-          {/* Academic Progress & Grade Strip (recessed ledger contrast) */}
-          <section
-            aria-label={`${activeGradingSystem.creditLabel} and grade overview`}
-            className="order-4 flex flex-col gap-2 lg:order-none"
-          >
-            <div className="flex items-center justify-between gap-3 lg:hidden">
-              <h2 className="text-sm font-semibold text-[var(--color-ink)]">
-                Academic progress
-              </h2>
-              <button
-                type="button"
-                onClick={() => onNavigate("exams")}
-                className="text-xs font-medium text-[var(--color-link)] hover:underline"
-              >
-                Exams
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 divide-y divide-[var(--color-rule)] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-rule)] bg-[var(--color-paper-2)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              <div className="px-3 py-2">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-[var(--color-muted)]">
-                    Total {activeGradingSystem.creditLabel}
-                  </span>
-                  <span className="font-mono-tabular font-medium text-[var(--color-ink-2)]">
-                    {creditProgressPct}%
-                  </span>
-                </div>
-                <div className="font-mono-tabular mt-0.5 text-base font-semibold text-[var(--color-ink)]">
-                  {mediaSummary.totalGradedCFU}{" "}
-                  <span className="text-xs font-normal text-[var(--color-muted)]">
-                    / {safeTargetCredits} {activeGradingSystem.creditLabel}
-                  </span>
-                </div>
-                <ProgressBar
-                  aria-label={`Total ${activeGradingSystem.creditLabel} progress`}
-                  value={creditProgressPct}
-                  size="sm"
-                  className="mt-1.5"
-                >
-                  <ProgressBar.Track className="h-1.5 rounded-full bg-[var(--color-paper-3)]">
-                    <ProgressBar.Fill className="rounded-full bg-[var(--color-accent)]" />
-                  </ProgressBar.Track>
-                </ProgressBar>
-                <div className="mt-1 text-[11px] text-[var(--color-muted)]">
-                  {mediaSummary.gradedExamsCount} passed
-                </div>
-              </div>
-
-              <div className="px-3 py-2">
-                <div className="text-xs text-[var(--color-muted)]">
-                  {activeGradingSystem.primaryAverageLabel}
-                </div>
-                <div className="font-mono-tabular mt-0.5 text-base font-semibold text-[var(--color-ink)]">
-                  {mediaSummary.primaryAverageText}
-                </div>
-                {mediaSummary.arithmeticAverage !== null &&
-                  mediaSummary.gradedExamsCount > 1 &&
-                  mediaSummary.weightedAverage !== null &&
-                  Math.abs(
-                    mediaSummary.weightedAverage - mediaSummary.arithmeticAverage
-                  ) >= 0.005 && (
-                    <div className="font-mono-tabular mt-1 text-[11px] text-[var(--color-muted)]">
-                      Arithmetic:{" "}
-                      {formatAveragePrimary(
-                        mediaSummary.arithmeticAverage,
-                        activeGradingSystem
-                      )}
-                    </div>
-                  )}
-              </div>
-
-              <div className="px-3 py-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-[var(--color-muted)]">
-                    {activeGradingSystem.secondarySummaryLabel}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate("exams")}
-                    className="hidden text-xs font-medium text-[var(--color-link)] hover:underline lg:inline"
-                  >
-                    Exams
-                  </button>
-                </div>
-                <div className="font-mono-tabular mt-0.5 text-base font-semibold text-[var(--color-ink)]">
-                  {mediaSummary.secondarySummaryText}
-                </div>
-              </div>
-            </div>
-          </section>
-
         </div>
 
-        {/* Right rail (unwrapped on < lg via contents) */}
-        <aside className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3.5">
-          {/* Upcoming Exams (auto-collapses to compact bar on mobile when empty) */}
+        {/* Right Rail */}
+        <aside className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+          {/* Must-Have 3: Incoming Exams Alert Panel (Red / Yellow) */}
           {examsUrgency.collapsed ? (
-            <section aria-label="Exams coming soon" className="order-2 lg:order-none">
-              <div className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-dashed border-[var(--color-rule-strong)] px-3 py-2 text-xs text-[var(--color-muted)] lg:hidden">
-                <span>No upcoming exams</span>
+            <section aria-label="Incoming exams" className="order-2 lg:order-none">
+              <div className="flex items-center justify-between gap-2 border border-dashed border-[var(--color-rule-strong)] px-3.5 py-2.5 text-xs text-[var(--color-muted)] lg:hidden">
+                <span>No incoming exams</span>
                 <button
                   type="button"
                   onClick={() => onNavigate("exams")}
@@ -887,7 +649,7 @@ export function DashboardPage({
               <div className="gh-panel hidden overflow-hidden lg:block">
                 <div className="gh-panel-header flex items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold text-[var(--color-ink)]">
-                    Exams coming soon
+                    Incoming exams
                   </h2>
                   <button
                     type="button"
@@ -903,27 +665,22 @@ export function DashboardPage({
               </div>
             </section>
           ) : (
-            <section className="order-2 flex flex-col gap-2 lg:order-none">
-              <div className="flex items-center justify-between gap-3 lg:hidden">
-                <h2 className="text-sm font-semibold text-[var(--color-ink)]">
-                  Exams coming soon
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => onNavigate("exams")}
-                  className="text-xs font-medium text-[var(--color-link)] hover:underline"
-                >
-                  {totalUpcomingExamsCount > 4
-                    ? `View all (${totalUpcomingExamsCount})`
-                    : "View all"}
-                </button>
-              </div>
-
-              <div className={`gh-panel overflow-hidden ${examsUrgencyBorderClass}`}>
-                <div className="gh-panel-header hidden items-center justify-between gap-2 lg:flex">
-                  <h2 className="text-sm font-semibold text-[var(--color-ink)]">
-                    Exams coming soon
-                  </h2>
+            <section
+              aria-label="Incoming exams"
+              className="order-2 flex flex-col gap-2 lg:order-none"
+            >
+              <div className="gh-panel overflow-hidden">
+                <div className="gh-panel-header flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-semibold text-[var(--color-ink)]">
+                      Incoming exams
+                    </h2>
+                    {urgentExamsCount > 0 && (
+                      <span className="font-mono-tabular inline-flex items-center rounded-full border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-2 py-0.5 text-[10px] font-medium leading-none text-[var(--color-danger)]">
+                        {urgentExamsCount} urgent
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => onNavigate("exams")}
@@ -936,84 +693,239 @@ export function DashboardPage({
                 </div>
 
                 <div className="divide-y divide-[var(--color-rule)]">
-                  {upcomingExamItems.map(({ exam, next, displayDate, countdown }) => {
-                    const course = courseById.get(exam.courseId);
-                    const rowBgClass = !countdown
-                      ? "bg-[var(--color-surface)]"
-                      : countdown.tone === "urgent"
-                        ? "bg-[var(--color-danger-soft)]"
-                        : countdown.tone === "soon"
-                          ? "bg-[var(--color-warning-soft)]"
-                          : "bg-[var(--color-surface)]";
-                    const badgeTextClass = !countdown
-                      ? "text-[var(--color-muted)]"
-                      : countdown.tone === "urgent"
-                        ? "text-[var(--color-danger)]"
-                        : countdown.tone === "soon"
-                          ? "text-[var(--color-warning)]"
-                          : "text-[var(--color-ink-2)]";
+                  {upcomingExamItems.map(
+                    ({ exam, next, displayDate, countdown }) => {
+                      const course = courseById.get(exam.courseId);
+                      const isUrgent = countdown?.tone === "urgent";
+                      const isSoon = countdown?.tone === "soon";
+                      const rowClass = isUrgent
+                        ? "border-l-[3px] border-l-[var(--color-danger)] bg-[var(--color-danger-soft)]"
+                        : isSoon
+                          ? "border-l-[3px] border-l-[var(--color-warning)] bg-[var(--color-warning-soft)]"
+                          : "border-l-[3px] border-l-[var(--color-rule-strong)] bg-[var(--color-surface)]";
+                      const pillClass = isUrgent
+                        ? "border-[var(--color-danger)] bg-[var(--color-surface)] text-[var(--color-danger)]"
+                        : isSoon
+                          ? "border-[var(--color-warning)] bg-[var(--color-surface)] text-[var(--color-warning)]"
+                          : "border-[var(--color-rule)] bg-[var(--color-paper-2)] text-[var(--color-ink-2)]";
 
-                    const activePartSegments = next.activePartLabel
-                      ? next.activePartLabel.split(" — ")
-                      : [];
-                    const activePartShort = activePartSegments[0] || "";
-                    const activePartTopic =
-                      activePartSegments.length > 1
-                        ? activePartSegments.slice(1).join(" — ")
-                        : "";
+                      const activePartSegments = next.activePartLabel
+                        ? next.activePartLabel.split(" — ")
+                        : [];
+                      const activePartShort = activePartSegments[0] || "";
+                      const activePartTopic =
+                        activePartSegments.length > 1
+                          ? activePartSegments.slice(1).join(" — ")
+                          : "";
 
-                    return (
-                      <div
-                        key={exam.id}
-                        className={`flex flex-col gap-1.5 px-3.5 py-2.5 ${rowBgClass}`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono-tabular min-w-0 truncate text-xs font-medium text-[var(--color-ink-2)]">
-                            {course?.code ?? "Exam"}
-                            {activePartShort ? ` · ${activePartShort}` : ""}
-                          </span>
-                          <span
-                            className={`font-mono-tabular shrink-0 whitespace-nowrap rounded-full border border-[var(--color-rule)] bg-[var(--color-surface)] px-2 py-0.5 text-[11px] font-medium ${badgeTextClass}`}
-                          >
-                            {countdown ? countdown.label : "Date TBA"}
-                          </span>
+                      return (
+                        <div
+                          key={exam.id}
+                          className={`flex flex-col gap-1.5 px-3.5 py-2.5 ${rowClass}`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono-tabular min-w-0 truncate text-xs font-medium text-[var(--color-ink-2)]">
+                              {course?.code ?? "Exam"}
+                              {activePartShort ? ` · ${activePartShort}` : ""}
+                            </span>
+                            <span
+                              className={`font-mono-tabular shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-medium leading-tight ${pillClass}`}
+                            >
+                              {countdown ? countdown.label : "Date TBA"}
+                            </span>
+                          </div>
+                          <div className="text-sm font-semibold text-[var(--color-ink)]">
+                            {exam.title}
+                            {activePartTopic ? ` — ${activePartTopic}` : ""}
+                          </div>
+                          <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-ink-2)]">
+                            <span className="font-mono-tabular">
+                              {displayDate
+                                ? `${formatShortDate(displayDate)} ${next.time || exam.time}`
+                                : "Date TBA"}
+                            </span>
+                            <span className="truncate">
+                              {next.room || exam.room}
+                            </span>
+                          </div>
                         </div>
-                        <div className="text-sm font-medium text-[var(--color-ink)]">
-                          {exam.title}
-                          {activePartTopic ? ` — ${activePartTopic}` : ""}
-                        </div>
-                        <div className="flex items-center justify-between text-xs text-[var(--color-ink-2)]">
-                          <span className="font-mono-tabular">
-                            {displayDate
-                              ? `${formatShortDate(displayDate)} ${next.time || exam.time}`
-                              : "Date TBA"}
-                          </span>
-                          <span className="truncate">{next.room || exam.room}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    }
+                  )}
                 </div>
               </div>
             </section>
           )}
 
-          {/* Hairline Weekly Study Deck */}
-          <section className="gh-panel order-5 flex flex-1 flex-col overflow-hidden lg:order-none">
+          {/* Must-Have 5: Study Week Overview with "0h 0m" Daily Labels */}
+          <section
+            aria-label="Study week overview"
+            className="gh-panel order-3 flex flex-col overflow-hidden lg:order-none"
+          >
             <div className="gh-panel-header flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-[var(--color-ink)]">
-                Weekly study deck
+                Study week overview
               </h2>
+              <button
+                type="button"
+                onClick={() => onNavigate("study", "week")}
+                className="text-xs font-medium text-[var(--color-link)] hover:underline"
+              >
+                Full log
+              </button>
             </div>
-            <div className="flex flex-1 items-end">
-              <IndexTrayFigure
-                dayHours={weekHoursArray}
-                weekStartsOn={resolvedWeekStartsOn}
-                className="w-full"
-                onSelectDayIndex={(idx) =>
-                  onNavigate("study", "day", weekDays[idx])
-                }
-              />
+
+            <div className="grid grid-cols-3 divide-x divide-[var(--color-rule)] border-b border-[var(--color-rule)]">
+              <div className="px-3 py-2.5">
+                <div className="text-[11px] text-[var(--color-muted)]">
+                  This week
+                </div>
+                <div className="font-mono-tabular mt-0.5 text-[15px] font-medium text-[var(--color-ink)]">
+                  {formatDuration(weeklyMinutes)}
+                </div>
+              </div>
+              <div className="px-3 py-2.5">
+                <div className="text-[11px] text-[var(--color-muted)]">
+                  Streak
+                </div>
+                <div className="font-mono-tabular mt-0.5 text-[15px] font-medium text-[var(--color-link)]">
+                  {streak.current}d
+                </div>
+              </div>
+              <div className="px-3 py-2.5">
+                <div className="text-[11px] text-[var(--color-muted)]">
+                  Sessions
+                </div>
+                <div className="font-mono-tabular mt-0.5 text-[15px] font-medium text-[var(--color-ink)]">
+                  {weeklySessionsCount}
+                </div>
+              </div>
+            </div>
+
+            <div className="px-3 py-3.5">
+              <div
+                role="group"
+                aria-label="Daily study time for the current week"
+                className="grid grid-cols-7 items-end gap-1"
+              >
+                {weekDayEntries.map((entry) => {
+                  const barHeightPx =
+                    entry.minutes > 0
+                      ? Math.max(
+                          10,
+                          Math.round((entry.minutes / maxDayMinutes) * 88)
+                        )
+                      : 4;
+                  const formattedDayTime = formatHoursMinutes(entry.minutes);
+                  return (
+                    <button
+                      key={entry.iso}
+                      type="button"
+                      onClick={() => onNavigate("study", "day", entry.date)}
+                      title={`${entry.dayFull} ${entry.dayNum}: ${formattedDayTime}`}
+                      className="group flex min-w-0 flex-col items-center gap-1.5 rounded-[var(--radius-sm)] py-0.5 transition-colors hover:bg-[var(--color-paper-2)]"
+                    >
+                      <span
+                        className={`font-mono-tabular whitespace-nowrap text-[9.5px] leading-tight tracking-tighter ${
+                          entry.isToday
+                            ? "font-semibold text-[var(--color-link)]"
+                            : "font-medium text-[var(--color-muted)] group-hover:text-[var(--color-ink-2)]"
+                        }`}
+                      >
+                        {formattedDayTime}
+                      </span>
+                      <div className="flex h-[88px] w-full items-end px-0.5">
+                        <div
+                          className="w-full rounded-t-[2px] transition-all duration-200"
+                          style={{
+                            height: `${barHeightPx}px`,
+                            backgroundColor: HEAT_LEVEL_VARS[entry.level],
+                          }}
+                        />
+                      </div>
+                      <span
+                        className={`text-[10px] leading-none ${
+                          entry.isToday
+                            ? "font-semibold text-[var(--color-link)]"
+                            : "font-medium text-[var(--color-muted)]"
+                        }`}
+                      >
+                        {entry.dayShort}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <span className="font-mono-tabular truncate text-[10px] text-[var(--color-muted)]">
+                  {weeklyGoalPct !== null && resolvedWeeklyGoal !== null
+                    ? `Goal ${resolvedWeeklyGoal}h · ${weeklyGoalPct}% complete`
+                    : `${formatDuration(weeklyMinutes)} logged this week`}
+                </span>
+                <div
+                  aria-hidden="true"
+                  className="flex shrink-0 items-center gap-1 text-[10px] text-[var(--color-muted)]"
+                >
+                  <span>Less</span>
+                  {HEAT_LEVEL_VARS.map((bg, idx) => (
+                    <span
+                      key={idx}
+                      className="h-2.5 w-2.5 rounded-[1px]"
+                      style={{ backgroundColor: bg }}
+                    />
+                  ))}
+                  <span>More</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="divide-y divide-[var(--color-rule)] border-t border-[var(--color-rule)]">
+              {recentWeekSessions.length === 0 ? (
+                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs text-[var(--color-muted)]">
+                  <span>No sessions logged yet.</span>
+                  <button
+                    type="button"
+                    onClick={() => onOpenLogSession()}
+                    className="inline-flex items-center gap-1 font-medium text-[var(--color-link)] hover:underline"
+                  >
+                    <Plus className="h-3 w-3" aria-hidden="true" />
+                    <span>Log session</span>
+                  </button>
+                </div>
+              ) : (
+                recentWeekSessions.map((session) => {
+                  const course = courseById.get(session.courseId);
+                  const dotColor = resolveAccentColorByHue(course?.colorHue);
+                  return (
+                    <button
+                      key={session.id}
+                      type="button"
+                      onClick={() =>
+                        onNavigate("study", "day", safeParseISODate(session.date))
+                      }
+                      className="flex w-full min-w-0 items-center justify-between gap-2 px-3.5 py-2 text-left transition-colors hover:bg-[var(--color-paper-2)]"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: dotColor }}
+                          aria-hidden="true"
+                        />
+                        <span className="font-mono-tabular shrink-0 text-[10px] font-medium text-[var(--color-ink-2)]">
+                          {course?.code ?? "Study"}
+                        </span>
+                        <span className="truncate text-[11px] text-[var(--color-ink)]">
+                          {session.topic}
+                        </span>
+                      </span>
+                      <span className="font-mono-tabular shrink-0 text-[10px] font-medium text-[var(--color-muted)]">
+                        {formatDuration(session.durationMinutes)}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
             </div>
           </section>
         </aside>
