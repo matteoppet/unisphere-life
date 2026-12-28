@@ -337,6 +337,7 @@ export function App({ initialTab }: { initialTab?: NavTab }) {
             onOpenCalendarConnect={() => setCalendarModalOpen(true)}
             onOpenSettingsIntegrations={() => store.navigateToSettings("integrations")}
             onOpenEditCourse={openEditCourse}
+            onOpenCourseWorkspace={store.navigateToCourse}
           />
         )}
 
@@ -358,6 +359,7 @@ export function App({ initialTab }: { initialTab?: NavTab }) {
               onOpenEditExam={openEditExam}
               onOpenAddExam={openAddExam}
               onUpdateCourseNotes={store.updateCourseNotes}
+              onBackToCourses={() => store.navigate("courses")}
             />
           ) : (
             <CoursesPage
@@ -373,6 +375,7 @@ export function App({ initialTab }: { initialTab?: NavTab }) {
                 setConfirmError(null);
                 setConfirmTarget({ kind: "course", item: course });
               }}
+              onOpenCourseWorkspace={store.navigateToCourse}
             />
           ))}
 

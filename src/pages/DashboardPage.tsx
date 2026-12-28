@@ -66,6 +66,7 @@ interface DashboardPageProps {
   onOpenCalendarConnect?: () => void;
   onOpenSettingsIntegrations?: () => void;
   onOpenEditCourse?: (course: Course) => void;
+  onOpenCourseWorkspace?: (courseId: string) => void;
 }
 
 const HEAT_LEVEL_VARS = [
@@ -98,6 +99,7 @@ export function DashboardPage({
   onOpenCalendarConnect,
   onOpenSettingsIntegrations,
   onOpenEditCourse,
+  onOpenCourseWorkspace,
 }: DashboardPageProps) {
   const [manageLinks, setManageLinks] = useState(false);
   const [workspaceTab, setWorkspaceTab] = useState<"calendar" | "activity">("calendar");
@@ -686,7 +688,22 @@ export function DashboardPage({
                     <article
                       key={course.id}
                       style={{ borderLeft: `3px solid ${accentColor}` }}
-                      className="gh-panel flex flex-col justify-between gap-2.5 p-3"
+                      onClick={(e) => {
+                        if (!onOpenCourseWorkspace) return;
+                        if (
+                          (e.target as HTMLElement).closest(
+                            "button, a, select, input"
+                          )
+                        ) {
+                          return;
+                        }
+                        onOpenCourseWorkspace(course.id);
+                      }}
+                      className={`gh-panel flex flex-col justify-between gap-2.5 p-3${
+                        onOpenCourseWorkspace
+                          ? " cursor-pointer transition-colors hover:border-[var(--color-rule-strong)] hover:bg-[var(--color-paper-2)]/50"
+                          : ""
+                      }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -694,18 +711,42 @@ export function DashboardPage({
                             {course.code}
                           </span>
                           <h3 className="mt-0.5 truncate text-sm font-semibold text-[var(--color-ink)]">
-                            {course.name}
+                            <a
+                              href={`/pages/courses.html?course=${encodeURIComponent(course.id)}`}
+                              onClick={(e) => {
+                                if (
+                                  !onOpenCourseWorkspace ||
+                                  e.metaKey ||
+                                  e.ctrlKey ||
+                                  e.shiftKey ||
+                                  e.altKey ||
+                                  e.button !== 0
+                                ) {
+                                  return;
+                                }
+                                e.preventDefault();
+                                onOpenCourseWorkspace(course.id);
+                              }}
+                              className="no-underline underline-offset-2 hover:text-[var(--color-link)] hover:underline"
+                            >
+                              {course.name}
+                            </a>
                           </h3>
                         </div>
 
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onPress={() => onOpenLogSession(course.id)}
-                          className="h-[26px] shrink-0 px-2 text-xs"
+                        <div
+                          className="shrink-0"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          Log
-                        </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onPress={() => onOpenLogSession(course.id)}
+                            className="h-[26px] shrink-0 px-2 text-xs"
+                          >
+                            Log
+                          </Button>
+                        </div>
                       </div>
 
                       <div className="flex flex-col gap-1">

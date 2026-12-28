@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeft,
   Check,
   CheckSquare,
   Code2,
@@ -47,6 +48,7 @@ export interface CourseWorkspacePageProps {
   onOpenEditExam: (exam: Exam) => void;
   onOpenAddExam: () => void;
   onUpdateCourseNotes: (courseId: string, notesMarkdown: string) => void;
+  onBackToCourses?: () => void;
 }
 
 type EditorMode = "preview" | "raw";
@@ -215,6 +217,7 @@ export function CourseWorkspacePage({
   onOpenEditExam,
   onOpenAddExam,
   onUpdateCourseNotes,
+  onBackToCourses,
 }: CourseWorkspacePageProps) {
   const [mode, setMode] = useState<EditorMode>("preview");
   const [draft, setDraft] = useState<string>(() => course.notesMarkdown ?? "");
@@ -476,6 +479,16 @@ export function CourseWorkspacePage({
       data-course-id={course.id}
       className="space-y-6"
     >
+      {onBackToCourses && (
+        <button
+          type="button"
+          onClick={onBackToCourses}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-muted)] transition-colors hover:text-[var(--color-ink)] md:hidden"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Courses</span>
+        </button>
+      )}
       {/* Section A — Course Header */}
       <header className="flex flex-col gap-4 border-b border-[var(--color-rule)] pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-2">

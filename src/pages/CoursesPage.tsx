@@ -24,6 +24,7 @@ interface CoursesPageProps {
   onOpenLogSession: (courseId: string) => void;
   onSetCourseStatus: (id: string, status: CourseStatus) => void;
   onDeleteCourse: (course: Course) => void;
+  onOpenCourseWorkspace?: (courseId: string) => void;
 }
 
 type StatusFilter = "all" | CourseStatus;
@@ -56,6 +57,7 @@ export function CoursesPage({
   onOpenLogSession,
   onSetCourseStatus,
   onDeleteCourse,
+  onOpenCourseWorkspace,
 }: CoursesPageProps) {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(readInitialCourseStatus);
@@ -214,7 +216,20 @@ export function CoursesPage({
                 key={course.id}
                 tone="neutral"
                 accentTopColor={accentColor}
-                className="flex h-full flex-col justify-between gap-4 p-5"
+                onClick={(e) => {
+                  if (!onOpenCourseWorkspace) return;
+                  if (
+                    (e.target as HTMLElement).closest(
+                      "button, a, select, input, label"
+                    )
+                  ) {
+                    return;
+                  }
+                  onOpenCourseWorkspace(course.id);
+                }}
+                className={`flex h-full flex-col justify-between gap-4 p-5${
+                  onOpenCourseWorkspace ? " cursor-pointer" : ""
+                }`}
               >
                 <div className="flex flex-col gap-2.5">
                   <div className="flex items-start justify-between gap-3">
@@ -230,13 +245,33 @@ export function CoursesPage({
                         </span>
                       </div>
                       <h2 className="text-[15px] font-semibold tracking-tight text-[var(--color-ink)]">
-                        {course.name}
+                        <a
+                          href={`/pages/courses.html?course=${encodeURIComponent(course.id)}`}
+                          onClick={(e) => {
+                            if (
+                              !onOpenCourseWorkspace ||
+                              e.metaKey ||
+                              e.ctrlKey ||
+                              e.shiftKey ||
+                              e.altKey ||
+                              e.button !== 0
+                            ) {
+                              return;
+                            }
+                            e.preventDefault();
+                            onOpenCourseWorkspace(course.id);
+                          }}
+                          className="no-underline underline-offset-2 hover:text-[var(--color-link)] hover:underline"
+                        >
+                          {course.name}
+                        </a>
                       </h2>
                     </div>
 
                     <select
                       aria-label={`Change status for ${course.code}`}
                       value={course.status}
+                      onClick={(e) => e.stopPropagation()}
                       onChange={(e) =>
                         onSetCourseStatus(
                           course.id,
@@ -296,7 +331,10 @@ export function CoursesPage({
                     </ProgressBar>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2">
+                  <div
+                    className="flex items-center justify-between gap-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <Button
                       variant="outline"
                       size="sm"
