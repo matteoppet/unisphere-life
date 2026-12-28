@@ -19,6 +19,9 @@ import {
 } from "./utils/examEsoneri.js";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { CoursesPage } from "@/pages/CoursesPage";
+import { CourseWorkspacePage } from "@/pages/CourseWorkspacePage";
+import { getActiveCourseSidebarItems } from "@/utils/courseSidebar.js";
+import { resolveAccentColorByHue } from "@/lib/cardPalette";
 import { StudyLogPage } from "@/pages/StudyLogPage";
 import { ExamsPage } from "@/pages/ExamsPage";
 import { SquadPage } from "@/pages/SquadPage";
@@ -263,6 +266,14 @@ export function App({ initialTab }: { initialTab?: NavTab }) {
     setFeedbackModalOpen(true);
   };
 
+  const selectedCourse = store.activeCourseId
+    ? store.data.courses.find((c) => c.id === store.activeCourseId) ?? null
+    : null;
+  const selectedCourseColor = selectedCourse
+    ? (getActiveCourseSidebarItems(store.data.courses).find(
+        (item) => item.course.id === selectedCourse.id
+      )?.color ?? resolveAccentColorByHue(selectedCourse.colorHue))
+    : "#eab308";
   const activeCoursesCount = store.data.courses.filter(
     (c) => c.status === "active"
   ).length;
@@ -298,6 +309,10 @@ export function App({ initialTab }: { initialTab?: NavTab }) {
           upcomingExams: upcomingExamsCount,
           joinedGroups: joinedGroupsCount,
         }}
+        courses={store.data.courses}
+        selectedCourseId={selectedCourse?.id ?? null}
+        onSelectCourse={store.navigateToCourse}
+        onOpenAddCourse={openAddCourse}
       >
         {store.activeTab === "dashboard" && (
           <DashboardPage
@@ -325,22 +340,41 @@ export function App({ initialTab }: { initialTab?: NavTab }) {
           />
         )}
 
-        {store.activeTab === "courses" && (
-          <CoursesPage
-            courses={store.data.courses}
-            sessions={store.data.sessions}
-            weekStartsOn={weekStartsOn}
-            statusFilterHint={courseFilterHint}
-            onOpenAddCourse={openAddCourse}
-            onOpenEditCourse={openEditCourse}
-            onOpenLogSession={(courseId) => openLogModal(courseId)}
-            onSetCourseStatus={store.setCourseStatus}
-            onDeleteCourse={(course) => {
-              setConfirmError(null);
-              setConfirmTarget({ kind: "course", item: course });
-            }}
-          />
-        )}
+        {store.activeTab === "courses" &&
+          (selectedCourse ? (
+            <CourseWorkspacePage
+              course={selectedCourse}
+              folderColor={selectedCourseColor}
+              sessions={store.data.sessions}
+              exams={store.data.exams}
+              gradingSystem={store.gradingSystem}
+              weekStartsOn={weekStartsOn}
+              calendarSynced={
+                store.calendarIntegrations.googleConnected ||
+                store.calendarIntegrations.appleFeedEnabled
+              }
+              onOpenEditCourse={openEditCourse}
+              onOpenLogSession={(courseId) => openLogModal(courseId)}
+              onOpenEditExam={openEditExam}
+              onOpenAddExam={openAddExam}
+              onUpdateCourseNotes={store.updateCourseNotes}
+            />
+          ) : (
+            <CoursesPage
+              courses={store.data.courses}
+              sessions={store.data.sessions}
+              weekStartsOn={weekStartsOn}
+              statusFilterHint={courseFilterHint}
+              onOpenAddCourse={openAddCourse}
+              onOpenEditCourse={openEditCourse}
+              onOpenLogSession={(courseId) => openLogModal(courseId)}
+              onSetCourseStatus={store.setCourseStatus}
+              onDeleteCourse={(course) => {
+                setConfirmError(null);
+                setConfirmTarget({ kind: "course", item: course });
+              }}
+            />
+          ))}
 
         {store.activeTab === "study" && (
           <StudyLogPage

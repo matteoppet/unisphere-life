@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import {
   AlertCircle,
   BookOpen,
@@ -8,6 +8,7 @@ import {
   Clock,
   Coffee,
   ExternalLink,
+  Folder,
   HardDrive,
   LayoutDashboard,
   Lightbulb,
@@ -23,7 +24,9 @@ import {
 } from "lucide-react";
 import { Avatar, Button, Dropdown } from "@heroui/react";
 import { UniSphereLogoMark } from "@/components/ui/UniSphereLogo";
-import type { EffectiveTheme, NavTab, SyncStatus } from "@/types/academic";
+import { WorkspacesSidebarSection } from "@/components/layout/WorkspacesSidebarSection";
+import type { Course, EffectiveTheme, NavTab, SyncStatus } from "@/types/academic";
+import { getActiveCourseSidebarItems } from "@/utils/courseSidebar.js";
 import {
   BUY_ME_A_COFFEE_URL,
   GITHUB_ISSUES_URL,
@@ -59,6 +62,10 @@ interface TopNavShellProps {
     upcomingExams: number;
     joinedGroups: number;
   };
+  courses?: Course[];
+  selectedCourseId?: string | null;
+  onSelectCourse?: (courseId: string) => void;
+  onOpenAddCourse?: () => void;
   children: React.ReactNode;
 }
 
@@ -104,10 +111,28 @@ export function TopNavShell({
   onRetrySync,
   undoBanner,
   counts,
+  courses,
+  selectedCourseId,
+  onSelectCourse,
+  onOpenAddCourse,
   children,
 }: TopNavShellProps) {
   const effectiveTheme: EffectiveTheme = resolvedTheme ?? theme;
   const isDarkTheme = effectiveTheme === "dark";
+  const selectedCourse = useMemo(
+    () =>
+      selectedCourseId
+        ? (courses ?? []).find((c) => c.id === selectedCourseId) ?? null
+        : null,
+    [courses, selectedCourseId]
+  );
+  const selectedCourseColor = useMemo(() => {
+    if (!selectedCourse) return null;
+    const match = getActiveCourseSidebarItems(courses).find(
+      (item) => item.course.id === selectedCourse.id
+    );
+    return match?.color ?? null;
+  }, [courses, selectedCourse]);
   const userInitial = (userDisplayName || userEmail || "U").trim().charAt(0).toUpperCase();
   const syncLabel =
     syncStatus === "synced"
@@ -298,58 +323,71 @@ export function TopNavShell({
           </button>
         </div>
 
-        <nav aria-label="Primary sections" className="flex-1 space-y-1 overflow-y-auto px-3 py-1">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const count = item.countKey ? counts[item.countKey] : undefined;
-            const isActive = activeTab === item.id;
-            return (
-              <a
-                key={item.id}
-                href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                onClick={(e) => handleNavClick(e, item.id)}
-                className={cn(
-                  "group relative flex h-9 items-center justify-between gap-2.5 rounded-none px-3 text-[13px] font-medium no-underline transition-colors duration-[var(--dur-micro)]",
-                  isActive
-                    ? "bg-[var(--color-paper-2)] font-[660] text-[var(--color-ink)]"
-                    : "text-[var(--color-ink-2)] hover:bg-[var(--color-paper-2)] hover:text-[var(--color-ink)]"
-                )}
-              >
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-y-0 left-0 w-[3px] bg-[var(--color-tab-active)]"
-                  />
-                )}
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <Icon
-                    className={cn(
-                      "h-4 w-4 shrink-0 transition-colors",
-                      isActive
-                        ? "text-[var(--color-link)]"
-                        : "text-[var(--color-muted)] group-hover:text-[var(--color-ink-2)]"
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{item.label}</span>
-                </span>
-                {typeof count === "number" && (
-                  <span
-                    className={cn(
-                      "font-mono-tabular rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-                      isActive
-                        ? "bg-[var(--color-surface)] text-[var(--color-accent)]"
-                        : "bg-[var(--color-paper-3)] text-[var(--color-ink-2)]"
-                    )}
-                  >
-                    {count}
+        <div className="flex-1 overflow-y-auto px-3 py-1">
+          <nav aria-label="Primary sections" className="space-y-1">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const count = item.countKey ? counts[item.countKey] : undefined;
+              const isActive =
+                activeTab === item.id &&
+                !(item.id === "courses" && Boolean(selectedCourse));
+              return (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={(e) => handleNavClick(e, item.id)}
+                  className={cn(
+                    "group relative flex h-9 items-center justify-between gap-2.5 rounded-none px-3 text-[13px] font-medium no-underline transition-colors duration-[var(--dur-micro)]",
+                    isActive
+                      ? "bg-[var(--color-paper-2)] font-[660] text-[var(--color-ink)]"
+                      : "text-[var(--color-ink-2)] hover:bg-[var(--color-paper-2)] hover:text-[var(--color-ink)]"
+                  )}
+                >
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-0 left-0 w-[3px] bg-[var(--color-tab-active)]"
+                    />
+                  )}
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Icon
+                      className={cn(
+                        "h-4 w-4 shrink-0 transition-colors",
+                        isActive
+                          ? "text-[var(--color-link)]"
+                          : "text-[var(--color-muted)] group-hover:text-[var(--color-ink-2)]"
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{item.label}</span>
                   </span>
-                )}
-              </a>
-            );
-          })}
-        </nav>
+                  {typeof count === "number" && (
+                    <span
+                      className={cn(
+                        "font-mono-tabular rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
+                        isActive
+                          ? "bg-[var(--color-surface)] text-[var(--color-accent)]"
+                          : "bg-[var(--color-paper-3)] text-[var(--color-ink-2)]"
+                      )}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </a>
+              );
+            })}
+          </nav>
+
+          {onSelectCourse && (
+            <WorkspacesSidebarSection
+              courses={courses ?? []}
+              selectedCourseId={selectedCourseId ?? null}
+              onSelectCourse={onSelectCourse}
+              onOpenAddCourse={onOpenAddCourse}
+            />
+          )}
+        </div>
 
         <div className="mt-auto space-y-2 border-t border-[var(--color-rule)] p-3">
           <div className="flex items-center gap-1.5">
@@ -431,9 +469,28 @@ export function TopNavShell({
               >
                 <UniSphereLogoMark size={24} className="shrink-0" />
               </button>
-              <span className="truncate text-sm font-semibold tracking-tight text-[var(--color-ink)]">
-                {TAB_TITLES[activeTab]}
-              </span>
+              {selectedCourse ? (
+                <span className="flex min-w-0 items-center gap-2">
+                  {selectedCourseColor && (
+                    <Folder
+                      className="h-4 w-4 shrink-0"
+                      strokeWidth={1.6}
+                      style={{
+                        color: selectedCourseColor,
+                        fill: selectedCourseColor,
+                      }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="truncate text-sm font-semibold tracking-tight text-[var(--color-ink)]">
+                    {selectedCourse.name}
+                  </span>
+                </span>
+              ) : (
+                <span className="truncate text-sm font-semibold tracking-tight text-[var(--color-ink)]">
+                  {TAB_TITLES[activeTab]}
+                </span>
+              )}
             </div>
 
             <div className="flex shrink-0 items-center gap-2">

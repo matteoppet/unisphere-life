@@ -81,11 +81,8 @@ import {
   resolveGradingSystem,
   sanitizeCustomGrading,
 } from "../utils/gradingSystems.js";
-import {
-  isItalianGradingSystem,
-  toggleSplitExamCompletion,
-  toggleSplitExamPartCompletion,
-} from "../utils/examEsoneri.js";
+import { isItalianGradingSystem, toggleSplitExamCompletion, toggleSplitExamPartCompletion } from "../utils/examEsoneri.js";
+import { sanitizeCourseNotesMarkdown } from "../utils/courseMarkdown.js";
 import {
   DEFAULT_PREFERENCES,
   PREFERENCE_STORAGE_KEYS,
@@ -234,12 +231,22 @@ function hasExplicitStudyViewInSearch(): boolean {
   return Boolean(v && VALID_STUDY_VIEWS.includes(v));
 }
 
+function readInitialCourseId(): string | null {
+  const params = new URLSearchParams(window.location.search);
+  return params.get("course")?.trim() || null;
+}
+
 function resolveRouteUrl(
   tab: NavTab,
   studyView: StudyViewMode,
-  settingsSection: SettingsSection
+  settingsSection: SettingsSection,
+  activeCourseId?: string | null
 ): string {
-  if (tab === "courses") return "/pages/courses.html";
+  if (tab === "courses") {
+    return activeCourseId
+      ? `/pages/courses.html?course=${encodeURIComponent(activeCourseId)}`
+      : "/pages/courses.html";
+  }
   if (tab === "study") return `/pages/logs.html?view=${studyView}`;
   if (tab === "exams") return "/pages/assignments.html";
   if (tab === "squad") return "/pages/squads.html";
@@ -307,6 +314,10 @@ function normalizeCachedCourse(raw: unknown): Course | null {
     ...(typeof item.termEndDate === "string" && item.termEndDate
       ? { termEndDate: item.termEndDate }
       : {}),
+    ...(() => {
+      const cleanNotes = sanitizeCourseNotesMarkdown(item.notesMarkdown);
+      return cleanNotes ? { notesMarkdown: cleanNotes } : {};
+    })(),
   };
 }
 
@@ -714,6 +725,13 @@ export function useAcademicStore(initialTab?: NavTab) {
     if (initialTab && VALID_TABS.includes(initialTab)) return initialTab;
     return tabFromPathname() ?? "dashboard";
   });
+  const [activeCourseId, setActiveCourseIdState] = useState<string | null>(() => {
+    const resolvedTab =
+      initialTab && VALID_TABS.includes(initialTab)
+        ? initialTab
+        : (tabFromPathname() ?? "dashboard");
+    return resolvedTab === "courses" ? readInitialCourseId() : null;
+  });
   const [settingsSection, setSettingsSectionState] = useState<SettingsSection>(() =>
     resolveSettingsSection(window.location.search)
   );
@@ -976,9 +994,14 @@ export function useAcademicStore(initialTab?: NavTab) {
     resolvedReducedMotion,
   ]);
 
-  // Keep URL synchronized with active tab, study view, and settings section
+  // Keep URL synchronized with active tab, active course, study view, and settings section
   useEffect(() => {
-    const nextUrl = resolveRouteUrl(activeTab, studyView, settingsSection);
+    const nextUrl = resolveRouteUrl(
+      activeTab,
+      studyView,
+      settingsSection,
+      activeCourseId
+    );
     if (window.location.pathname + window.location.search !== nextUrl) {
       if (pendingHistoryPushRef.current) {
         pendingHistoryPushRef.current = false;
@@ -989,13 +1012,16 @@ export function useAcademicStore(initialTab?: NavTab) {
     } else {
       pendingHistoryPushRef.current = false;
     }
-  }, [activeTab, studyView, settingsSection]);
+  }, [activeTab, activeCourseId, studyView, settingsSection]);
 
   useEffect(() => {
     const onPopState = () => {
       pendingHistoryPushRef.current = false;
       const nextTab = tabFromPathname();
       if (nextTab) setActiveTabState(nextTab);
+      setActiveCourseIdState(
+        nextTab === "courses" ? readInitialCourseId() : null
+      );
       setStudyViewState(readInitialStudyView());
       setSettingsSectionState(resolveSettingsSection(window.location.search));
     };
@@ -1845,6 +1871,7 @@ export function useAcademicStore(initialTab?: NavTab) {
     (tab: NavTab, nextStudyView?: StudyViewMode, nextDate?: Date) => {
       pendingHistoryPushRef.current = true;
       setActiveTabState(tab);
+      setActiveCourseIdState(null);
       if (tab === "study") {
         if (nextStudyView) {
           hasExplicitStudyViewRef.current = true;
@@ -1862,9 +1889,18 @@ export function useAcademicStore(initialTab?: NavTab) {
     []
   );
 
+  const navigateToCourse = useCallback((courseId: string) => {
+    const cleanId = String(courseId || "").trim();
+    if (!cleanId) return;
+    pendingHistoryPushRef.current = true;
+    setActiveTabState("courses");
+    setActiveCourseIdState(cleanId);
+  }, []);
+
   const navigateToSettings = useCallback((section?: SettingsSection) => {
     pendingHistoryPushRef.current = true;
     setActiveTabState("settings");
+    setActiveCourseIdState(null);
     setSettingsSectionState(section ?? "general");
   }, []);
 
@@ -3087,6 +3123,14 @@ export function useAcademicStore(initialTab?: NavTab) {
           if ("termEndDate" in patch && !patch.termEndDate) {
             delete next.termEndDate;
           }
+          if ("notesMarkdown" in patch) {
+            const cleanNotes = sanitizeCourseNotesMarkdown(patch.notesMarkdown);
+            if (cleanNotes) {
+              next.notesMarkdown = cleanNotes;
+            } else {
+              delete next.notesMarkdown;
+            }
+          }
           return next;
         }),
         sessions: prev.sessions,
@@ -3095,6 +3139,13 @@ export function useAcademicStore(initialTab?: NavTab) {
       }));
     },
     [updateWorkspace]
+  );
+
+  const updateCourseNotes = useCallback(
+    (id: string, notesMarkdown: string) => {
+      updateCourse(id, { notesMarkdown });
+    },
+    [updateCourse]
   );
 
   const setCourseStatus = useCallback(
@@ -3214,6 +3265,7 @@ export function useAcademicStore(initialTab?: NavTab) {
       if (!hasInitialServerSnapshotRef.current) {
         deletedBeforeHydrationRef.current.courses.add(id);
       }
+      setActiveCourseIdState((prev) => (prev === id ? null : prev));
       updateWorkspace((prev) => ({
         courses: prev.courses.filter((c) => c.id !== id),
         sessions: prev.sessions,
@@ -3860,11 +3912,13 @@ export function useAcademicStore(initialTab?: NavTab) {
     gradingSystem,
     isItalianSystem,
     activeTab,
+    activeCourseId,
     settingsSection,
     studyView,
     selectedStudyDate,
     theme,
     navigate,
+    navigateToCourse,
     navigateToSettings,
     setSettingsSection,
     setStudyView,
@@ -3893,6 +3947,7 @@ export function useAcademicStore(initialTab?: NavTab) {
     restoreSession,
     addCourse,
     updateCourse,
+    updateCourseNotes,
     setCourseStatus,
     completeCourseAndRemoveLectures,
     deleteCourse,

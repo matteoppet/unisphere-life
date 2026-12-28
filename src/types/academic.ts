@@ -162,6 +162,7 @@ export interface Course {
   moodleCourseId?: number | null;
   termStartDate?: string;
   termEndDate?: string;
+  notesMarkdown?: string;
 }
 
 export interface StudySession {

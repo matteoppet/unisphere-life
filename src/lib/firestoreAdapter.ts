@@ -46,6 +46,7 @@ import {
 import { sanitizeCustomGrading } from "../utils/gradingSystems.js";
 import { sanitizePreferences } from "../utils/settingsPreferences.js";
 import { isSplitEsoneroExam, resolveNextExamSchedule } from "../utils/examEsoneri.js";
+import { sanitizeCourseNotesMarkdown } from "../utils/courseMarkdown.js";
 import {
   formatScheduleSlots,
   parseScheduleStringToSlots,
@@ -273,6 +274,7 @@ export function fromFirestoreCourses(rawCourses: unknown): Course[] {
       const termEndDate = isValidISODateString(String(item.termEndDate || ""))
         ? String(item.termEndDate)
         : undefined;
+      const notesMarkdown = sanitizeCourseNotesMarkdown(item.notesMarkdown);
 
       return {
         id: String(item.id || `course-${idx}`),
@@ -292,6 +294,7 @@ export function fromFirestoreCourses(rawCourses: unknown): Course[] {
         ...(moodleCourseId !== null ? { moodleCourseId } : {}),
         ...(termStartDate ? { termStartDate } : {}),
         ...(termEndDate ? { termEndDate } : {}),
+        ...(notesMarkdown ? { notesMarkdown } : {}),
       };
     })
     .filter((c): c is Course => c !== null);
@@ -305,6 +308,8 @@ export function toFirestoreCourses(
     .slice(0, 200)
     .map((c) => {
       const prev = rawCoursesMap.get(c.id) || {};
+      const { notesMarkdown: _staleNotes, ...prevClean } = prev;
+      const cleanNotes = sanitizeCourseNotesMarkdown(c.notesMarkdown);
       const legacyStatus =
         c.status === "archived" ? "planned" : c.status;
       const cleanCredits = clampInt(c.credits, 1, 60, 6);
@@ -323,7 +328,7 @@ export function toFirestoreCourses(
             ? prev.progress
             : 0;
       const sanitized = sanitizeCourseItem({
-        ...prev,
+        ...prevClean,
         id: c.id,
         code: c.code,
         title: c.name,
@@ -360,6 +365,7 @@ export function toFirestoreCourses(
         ...(c.termEndDate && isValidISODateString(c.termEndDate)
           ? { termEndDate: c.termEndDate }
           : {}),
+        ...(cleanNotes ? { notesMarkdown: cleanNotes } : {}),
         ...(cleanUrl ? { url: cleanUrl } : {}),
         colorHue: c.colorHue,
       }) as Record<string, unknown>;
