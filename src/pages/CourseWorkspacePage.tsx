@@ -616,9 +616,11 @@ export function CourseWorkspacePage({
                           {slot.startTime} – {slot.endTime}
                         </span>
                       </span>
-                      <span className="font-mono-tabular shrink-0 text-xs text-[var(--color-muted)]">
-                        {mins > 0 ? formatDuration(mins) : "—"}
-                      </span>
+                      {mins > 0 && (
+                        <span className="font-mono-tabular shrink-0 text-xs text-[var(--color-muted)]">
+                          {formatDuration(mins)}
+                        </span>
+                      )}
                     </li>
                   );
                 })}
@@ -700,9 +702,6 @@ export function CourseWorkspacePage({
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-[13px] font-medium text-[var(--color-ink)]">
                           {exam.title}
-                        </span>
-                        <span className="font-mono-tabular shrink-0 text-[11px] font-medium text-[var(--color-muted)]">
-                          {exam.weightPercent}%
                         </span>
                       </div>
                       <div className="mt-1 flex items-center justify-between gap-2">
@@ -827,7 +826,7 @@ export function CourseWorkspacePage({
                   </h2>
                   <p className="max-w-xl text-sm leading-relaxed text-[var(--color-muted)]">
                     Write normal notes, build interactive checklists, organize
-                    sections, add callouts, or create tables using Markdown — just
+                    sections, add callouts, or create tables using Markdown, just
                     like Notion.
                   </p>
                 </div>

@@ -112,7 +112,7 @@ export function WorkspacesSidebarSection({
                       aria-current={isSelected ? "page" : undefined}
                       title={
                         course.code
-                          ? `${course.code} — ${course.name}`
+                          ? `${course.code} · ${course.name}`
                           : course.name
                       }
                       onClick={(e) => handleCourseClick(e, course.id)}
