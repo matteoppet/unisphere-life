@@ -8,10 +8,12 @@ import {
   Pencil,
   Plus,
   Quote,
+  Sigma,
   Table2,
   User,
 } from "lucide-react";
 import { SegmentedTabs } from "@/components/ui/WorkspaceControls";
+import { MarkdownMath } from "@/components/ui/MarkdownMath";
 import type {
   Course,
   Exam,
@@ -28,6 +30,7 @@ import { formatCourseTerm } from "../utils/courseMetadata.js";
 import {
   getMarkdownStats,
   insertMarkdownBlock,
+  insertMarkdownSnippet,
   parseCourseMarkdown,
   parseInlineMarkdown,
   toggleMarkdownChecklistLine,
@@ -53,15 +56,25 @@ export interface CourseWorkspacePageProps {
 
 type EditorMode = "preview" | "raw";
 
+const PREVIEW_HEADING_ACTIONS: readonly {
+  kind: Extract<MarkdownBlockKind, "h1" | "h2" | "h3">;
+  label: string;
+  title: string;
+}[] = [
+  { kind: "h1", label: "H1", title: "Insert Heading 1 (#)" },
+  { kind: "h2", label: "H2", title: "Insert Heading 2 (##)" },
+  { kind: "h3", label: "H3", title: "Insert Heading 3 (###)" },
+];
+
 const PREVIEW_INSERT_ACTIONS: readonly {
   kind: MarkdownBlockKind;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { kind: "section", label: "Section", icon: Plus },
   { kind: "checklist", label: "Checklist", icon: CheckSquare },
   { kind: "table", label: "Table", icon: Table2 },
   { kind: "callout", label: "Callout", icon: Quote },
+  { kind: "math", label: "Math", icon: Sigma },
   { kind: "code", label: "Code", icon: Code2 },
 ];
 
@@ -69,11 +82,105 @@ const RAW_SYNTAX_ACTIONS: readonly {
   kind: MarkdownBlockKind;
   label: string;
 }[] = [
-  { kind: "section", label: "# H2" },
+  { kind: "h1", label: "# H1" },
+  { kind: "h2", label: "## H2" },
+  { kind: "h3", label: "### H3" },
   { kind: "checklist", label: "- [ ]" },
   { kind: "table", label: "| Table |" },
   { kind: "callout", label: "> Callout" },
+  { kind: "math", label: "$$ Math" },
   { kind: "code", label: "`Code`" },
+];
+
+interface SymbolPaletteItem {
+  label: string;
+  snippet: string;
+  title: string;
+  wrapMathIfOutside?: boolean;
+  cursorBack?: number;
+}
+
+const MATH_SYMBOL_GROUPS: readonly {
+  group: string;
+  items: readonly SymbolPaletteItem[];
+}[] = [
+  {
+    group: "Greek",
+    items: [
+      { label: "α", snippet: "\\alpha", title: "\\alpha" },
+      { label: "β", snippet: "\\beta", title: "\\beta" },
+      { label: "γ", snippet: "\\gamma", title: "\\gamma" },
+      { label: "δ", snippet: "\\delta", title: "\\delta" },
+      { label: "θ", snippet: "\\theta", title: "\\theta" },
+      { label: "λ", snippet: "\\lambda", title: "\\lambda" },
+      { label: "μ", snippet: "\\mu", title: "\\mu" },
+      { label: "π", snippet: "\\pi", title: "\\pi" },
+      { label: "σ", snippet: "\\sigma", title: "\\sigma" },
+      { label: "ω", snippet: "\\omega", title: "\\omega" },
+      { label: "Δ", snippet: "\\Delta", title: "\\Delta" },
+      { label: "Σ", snippet: "\\Sigma", title: "\\Sigma" },
+      { label: "Ω", snippet: "\\Omega", title: "\\Omega" },
+    ],
+  },
+  {
+    group: "Operators & Relations",
+    items: [
+      { label: "±", snippet: "\\pm", title: "\\pm" },
+      { label: "×", snippet: "\\times", title: "\\times" },
+      { label: "·", snippet: "\\cdot", title: "\\cdot" },
+      { label: "÷", snippet: "\\div", title: "\\div" },
+      { label: "≤", snippet: "\\le", title: "\\le" },
+      { label: "≥", snippet: "\\ge", title: "\\ge" },
+      { label: "≠", snippet: "\\neq", title: "\\neq" },
+      { label: "≈", snippet: "\\approx", title: "\\approx" },
+      { label: "≡", snippet: "\\equiv", title: "\\equiv" },
+      { label: "∞", snippet: "\\infty", title: "\\infty" },
+      { label: "°", snippet: "^\\circ", title: "^\\circ (degrees)", wrapMathIfOutside: true },
+      { label: "\\", snippet: "\\\\", title: "Literal backslash (\\\\)" },
+    ],
+  },
+  {
+    group: "Calculus & Algebra",
+    items: [
+      { label: "a/b", snippet: "\\frac{a}{b}", title: "\\frac{a}{b}", wrapMathIfOutside: true },
+      { label: "√x", snippet: "\\sqrt{x}", title: "\\sqrt{x}", wrapMathIfOutside: true },
+      { label: "∑", snippet: "\\sum_{i=1}^{n}", title: "\\sum_{i=1}^{n}", wrapMathIfOutside: true },
+      { label: "∏", snippet: "\\prod_{i=1}^{n}", title: "\\prod_{i=1}^{n}", wrapMathIfOutside: true },
+      { label: "∫", snippet: "\\int_{a}^{b}", title: "\\int_{a}^{b}", wrapMathIfOutside: true },
+      { label: "lim", snippet: "\\lim_{x \\to \\infty}", title: "\\lim_{x \\to \\infty}", wrapMathIfOutside: true },
+      { label: "∂", snippet: "\\partial", title: "\\partial" },
+      { label: "∇", snippet: "\\nabla", title: "\\nabla" },
+    ],
+  },
+  {
+    group: "Logic & Sets",
+    items: [
+      { label: "∈", snippet: "\\in", title: "\\in" },
+      { label: "∉", snippet: "\\notin", title: "\\notin" },
+      { label: "⊂", snippet: "\\subset", title: "\\subset" },
+      { label: "⊆", snippet: "\\subseteq", title: "\\subseteq" },
+      { label: "∪", snippet: "\\cup", title: "\\cup" },
+      { label: "∩", snippet: "\\cap", title: "\\cap" },
+      { label: "∅", snippet: "\\emptyset", title: "\\emptyset" },
+      { label: "∀", snippet: "\\forall", title: "\\forall" },
+      { label: "∃", snippet: "\\exists", title: "\\exists" },
+      { label: "→", snippet: "\\to", title: "\\to" },
+      { label: "⇒", snippet: "\\Rightarrow", title: "\\Rightarrow" },
+      { label: "⇔", snippet: "\\Leftrightarrow", title: "\\Leftrightarrow" },
+      { label: "ℝ", snippet: "\\mathbb{R}", title: "\\mathbb{R}" },
+      { label: "ℕ", snippet: "\\mathbb{N}", title: "\\mathbb{N}" },
+      { label: "ℤ", snippet: "\\mathbb{Z}", title: "\\mathbb{Z}" },
+    ],
+  },
+  {
+    group: "Delimiters",
+    items: [
+      { label: "$…$", snippet: "$$", title: "Inline math ($…$)", cursorBack: 1 },
+      { label: "$$…$$", snippet: "$$\n\n$$", title: "Display math block ($$…$$)", cursorBack: 3 },
+      { label: "\\(…\\)", snippet: "\\(\\)", title: "Inline math (\\(…\\))", cursorBack: 2 },
+      { label: "\\[…\\]", snippet: "\\[\\]", title: "Display math (\\[…\\])", cursorBack: 2 },
+    ],
+  },
 ];
 
 const DAY_LABELS: Readonly<Record<string, string>> = {
@@ -187,6 +294,15 @@ function renderInlineNodes(text: string, keyPrefix: string): React.ReactNode {
         </code>
       );
     }
+    if (tok.type === "math") {
+      return (
+        <MarkdownMath
+          key={key}
+          expression={tok.text}
+          display={Boolean(tok.display)}
+        />
+      );
+    }
     if (tok.type === "link" && tok.href) {
       return (
         <a
@@ -220,6 +336,7 @@ export function CourseWorkspacePage({
   onBackToCourses,
 }: CourseWorkspacePageProps) {
   const [mode, setMode] = useState<EditorMode>("preview");
+  const [symbolPaletteOpen, setSymbolPaletteOpen] = useState(false);
   const [draft, setDraft] = useState<string>(() => course.notesMarkdown ?? "");
   const [saveState, setSaveState] = useState<"saved" | "saving">("saved");
   const [lastSavedLabel, setLastSavedLabel] = useState<string | null>(null);
@@ -229,6 +346,7 @@ export function CourseWorkspacePage({
   });
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const symbolPaletteRef = useRef<HTMLDivElement | null>(null);
   const draftRef = useRef<string>(draft);
   const courseIdRef = useRef<string>(course.id);
   const dirtyRef = useRef<boolean>(false);
@@ -406,6 +524,65 @@ export function CourseWorkspacePage({
         updateCursorFromTextarea(node);
       });
     }
+  };
+
+  // Close symbol palette on mode switch, Escape, or outside click
+  useEffect(() => {
+    if (mode !== "raw" && symbolPaletteOpen) {
+      setSymbolPaletteOpen(false);
+    }
+  }, [mode, symbolPaletteOpen]);
+
+  useEffect(() => {
+    if (!symbolPaletteOpen) return;
+    const handleMouseDown = (event: MouseEvent) => {
+      if (
+        symbolPaletteRef.current &&
+        !symbolPaletteRef.current.contains(event.target as Node)
+      ) {
+        setSymbolPaletteOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSymbolPaletteOpen(false);
+        textareaRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [symbolPaletteOpen]);
+
+  const handleInsertSymbol = (item: SymbolPaletteItem) => {
+    const el = textareaRef.current;
+    const start = el?.selectionStart;
+    const end = el?.selectionEnd;
+    const { nextMarkdown, cursorOffset } = insertMarkdownSnippet(
+      draftRef.current,
+      item.snippet,
+      start,
+      end,
+      item.wrapMathIfOutside ? { wrapMathIfOutside: true } : undefined
+    );
+    const targetOffset = item.cursorBack
+      ? Math.max(0, cursorOffset - item.cursorBack)
+      : cursorOffset;
+    setDraft(nextMarkdown);
+    draftRef.current = nextMarkdown;
+    commitNotes(course.id, nextMarkdown);
+    setSymbolPaletteOpen(false);
+    window.requestAnimationFrame(() => {
+      const node = textareaRef.current;
+      if (!node) return;
+      node.focus();
+      const safePos = Math.max(0, Math.min(node.value.length, targetOffset));
+      node.setSelectionRange(safePos, safePos);
+      updateCursorFromTextarea(node);
+    });
   };
 
   const openRawEditor = () => {
@@ -767,8 +944,26 @@ export function CourseWorkspacePage({
             />
 
             <div className="flex flex-wrap items-center gap-1">
-              {mode === "preview"
-                ? PREVIEW_INSERT_ACTIONS.map(({ kind, label, icon: Icon }) => (
+              {mode === "preview" ? (
+                <>
+                  <div
+                    role="group"
+                    aria-label="Insert heading"
+                    className="inline-flex items-center overflow-hidden rounded-[4px] border border-[var(--color-rule)] bg-[var(--color-surface)] divide-x divide-[var(--color-rule)]"
+                  >
+                    {PREVIEW_HEADING_ACTIONS.map(({ kind, label, title }) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        title={title}
+                        onClick={() => handleInsertBlock(kind)}
+                        className="font-mono-tabular inline-flex h-7 items-center px-2 text-[11px] font-medium text-[var(--color-ink-2)] transition-colors hover:bg-[var(--color-paper-2)] hover:text-[var(--color-ink)]"
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {PREVIEW_INSERT_ACTIONS.map(({ kind, label, icon: Icon }) => (
                     <button
                       key={kind}
                       type="button"
@@ -778,8 +973,11 @@ export function CourseWorkspacePage({
                       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>{label}</span>
                     </button>
-                  ))
-                : RAW_SYNTAX_ACTIONS.map(({ kind, label }) => (
+                  ))}
+                </>
+              ) : (
+                <>
+                  {RAW_SYNTAX_ACTIONS.map(({ kind, label }) => (
                     <button
                       key={kind}
                       type="button"
@@ -789,6 +987,54 @@ export function CourseWorkspacePage({
                       {label}
                     </button>
                   ))}
+                  <div ref={symbolPaletteRef} className="relative">
+                    <button
+                      type="button"
+                      aria-expanded={symbolPaletteOpen}
+                      aria-haspopup="menu"
+                      onClick={() => setSymbolPaletteOpen((prev) => !prev)}
+                      className={cn(
+                        "font-mono-tabular inline-flex h-7 items-center gap-1 rounded-[4px] border px-2 text-[11px] font-medium transition-colors",
+                        symbolPaletteOpen
+                          ? "border-[var(--color-rule-strong)] bg-[var(--color-paper-2)] text-[var(--color-ink)]"
+                          : "border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-strong)] hover:text-[var(--color-ink)]"
+                      )}
+                    >
+                      <Sigma className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>Symbols</span>
+                    </button>
+                    {symbolPaletteOpen && (
+                      <div
+                        role="menu"
+                        aria-label="Math symbols"
+                        className="absolute left-0 top-[calc(100%+6px)] z-30 w-[300px] max-w-[calc(100vw-2rem)] space-y-2.5 rounded-[4px] border border-[var(--color-rule-strong)] bg-[var(--color-surface)] p-3 shadow-lg sm:w-[360px]"
+                      >
+                        {MATH_SYMBOL_GROUPS.map(({ group, items }) => (
+                          <div key={group} className="space-y-1">
+                            <div className="font-mono-tabular text-[10px] font-medium uppercase tracking-wider text-[var(--color-muted)]">
+                              {group}
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {items.map((item) => (
+                                <button
+                                  key={`${group}-${item.label}`}
+                                  type="button"
+                                  role="menuitem"
+                                  title={item.title}
+                                  onClick={() => handleInsertSymbol(item)}
+                                  className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-[4px] border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-1.5 font-mono text-[12px] text-[var(--color-ink)] transition-colors hover:border-[var(--color-rule-strong)] hover:bg-[var(--color-surface)]"
+                                >
+                                  {item.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
@@ -838,9 +1084,9 @@ export function CourseWorkspacePage({
                     Start your {course.name} workspace
                   </h2>
                   <p className="max-w-xl text-sm leading-relaxed text-[var(--color-muted)]">
-                    Write normal notes, build interactive checklists, organize
-                    sections, add callouts, or create tables using Markdown, just
-                    like Notion.
+                    Write notes with multi-level headings (H1, H2, H3),
+                    interactive checklists, tables, callouts, and LaTeX math
+                    using Markdown.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -850,6 +1096,14 @@ export function CourseWorkspacePage({
                     className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-[var(--color-accent)] px-3 text-xs font-[660] text-[var(--color-accent-ink)] transition-opacity hover:opacity-90"
                   >
                     <span>Start writing</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleInsertBlock("h1")}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-ink-2)] transition-colors hover:bg-[var(--color-paper-2)] hover:text-[var(--color-ink)]"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Heading</span>
                   </button>
                   {PREVIEW_INSERT_ACTIONS.filter((a) => a.kind !== "code").map(
                     ({ kind, label, icon: Icon }) => (
@@ -872,13 +1126,22 @@ export function CourseWorkspacePage({
                   const nextBlock = parsedBlocks[idx + 1];
 
                   if (block.type === "heading") {
-                    const prefix = "#".repeat(block.level);
+                    const HeadingTag =
+                      block.level === 1
+                        ? "h2"
+                        : block.level === 2
+                          ? "h3"
+                          : block.level === 3
+                            ? "h4"
+                            : "h5";
                     const headingClass =
                       block.level === 1
-                        ? "text-xl font-[660] tracking-[-0.02em]"
+                        ? "text-2xl font-[660] tracking-[-0.025em] text-[var(--color-ink)]"
                         : block.level === 2
-                          ? "text-lg font-[660] tracking-[-0.02em]"
-                          : "text-[15px] font-[660] tracking-[-0.01em]";
+                          ? "pt-1 text-[19px] font-[660] tracking-[-0.02em] text-[var(--color-ink)]"
+                          : block.level === 3
+                            ? "text-[15px] font-[660] tracking-[-0.01em] text-[var(--color-ink)]"
+                            : "text-sm font-[660] tracking-[-0.005em] text-[var(--color-ink-2)]";
 
                     const checklistSummary =
                       nextBlock?.type === "checklist"
@@ -891,24 +1154,33 @@ export function CourseWorkspacePage({
                     return (
                       <div
                         key={`h-${block.lineIndex}-${idx}`}
-                        className="flex flex-wrap items-center justify-between gap-2"
+                        className={cn(
+                          "flex flex-wrap items-center justify-between gap-2",
+                          block.level === 1 && "border-b border-[var(--color-rule)] pb-2"
+                        )}
                       >
-                        <div className="flex min-w-0 items-baseline gap-2">
-                          <span
-                            aria-hidden="true"
-                            className="font-mono shrink-0 text-[13px] text-[var(--color-muted)]"
-                          >
-                            {prefix}
-                          </span>
-                          <h2 className={cn(headingClass, "text-[var(--color-ink)]")}>
-                            {renderInlineNodes(block.text, `h-${idx}`)}
-                          </h2>
-                        </div>
+                        <HeadingTag
+                          data-heading-level={block.level}
+                          className={cn("min-w-0", headingClass)}
+                        >
+                          {renderInlineNodes(block.text, `h-${idx}`)}
+                        </HeadingTag>
                         {checklistSummary && (
                           <span className="font-mono-tabular inline-flex items-center rounded-full border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-muted)]">
                             {checklistSummary.done} / {checklistSummary.total} done
                           </span>
                         )}
+                      </div>
+                    );
+                  }
+
+                  if (block.type === "math") {
+                    return (
+                      <div
+                        key={`math-${block.lineIndex}-${idx}`}
+                        className="overflow-x-auto border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-4 py-3 text-[var(--color-ink)]"
+                      >
+                        <MarkdownMath expression={block.expression} display />
                       </div>
                     );
                   }
@@ -932,7 +1204,7 @@ export function CourseWorkspacePage({
                       >
                         {block.title && (
                           <div className="text-xs font-[660] text-[var(--color-ink)]">
-                            {block.title}
+                            {renderInlineNodes(block.title, `co-title-${idx}`)}
                           </div>
                         )}
                         {block.lines.map((line, lIdx) => (
@@ -1104,8 +1376,8 @@ export function CourseWorkspacePage({
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
-                    Switch to Raw or click here to add a section, checklist, table,
-                    or code block…
+                    Switch to Raw or click here to add headings, checklists,
+                    tables, math, or code blocks…
                   </span>
                 </button>
               </div>
@@ -1132,14 +1404,14 @@ export function CourseWorkspacePage({
                 onKeyUp={(e) => updateCursorFromTextarea(e.currentTarget)}
                 onSelect={(e) => updateCursorFromTextarea(e.currentTarget)}
                 aria-label={`${course.name} markdown notes`}
-                placeholder={`## ${course.name}\n\nWrite course notes, add checklists (- [ ] Task), callouts (> **Theorem**), or GFM tables...`}
+                placeholder={`# ${course.name}\n\n## Key Formulas\nUse inline math like $E = mc^2$, bare symbols like \\alpha or \\le, or display blocks:\n\n$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$\n\nUse \\\\ for a literal backslash.`}
                 spellCheck={false}
                 className="min-h-[440px] w-full flex-1 resize-y bg-[var(--color-surface)] p-4 font-mono text-[13px] leading-[23px] text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:outline-none"
               />
             </div>
 
             <div className="font-mono-tabular flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-rule)] bg-[var(--color-paper-2)] px-4 py-2 text-[11px] text-[var(--color-muted)]">
-              <span>Markdown (GFM) · UTF-8</span>
+              <span>Markdown (GFM) · LaTeX Math · UTF-8</span>
               <span>
                 Ln {cursorPos.line}, Col {cursorPos.col} · Autosave on
               </span>

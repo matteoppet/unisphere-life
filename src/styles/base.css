@@ -519,6 +519,19 @@
     color: var(--brand-apple-text);
     font-weight: 600;
   }
+
+  /* KaTeX math rendering inside Course Markdown notes */
+  .katex {
+    font-size: 1.05em;
+    color: inherit;
+  }
+
+  .katex-display {
+    margin: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 2px 0;
+  }
 }
 
 /* Hairline isometric figure stroke grammar synced to tokens */
