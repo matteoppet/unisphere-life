@@ -1368,18 +1368,6 @@ export function CourseWorkspacePage({
                     />
                   );
                 })}
-
-                <button
-                  type="button"
-                  onClick={openRawEditor}
-                  className="inline-flex items-center gap-2 pt-2 text-xs text-[var(--color-muted)] transition-colors hover:text-[var(--color-ink)]"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    Switch to Raw or click here to add headings, checklists,
-                    tables, math, or code blocks…
-                  </span>
-                </button>
               </div>
             )}
           </div>
